@@ -14,7 +14,8 @@ run = ["explorer-tool"]
 [[entry]]
 namespace = "explorer"
 name = "fetch_raster"
-description = "Fetches the raster picture behind an address by the checked direct road, paced per host under the pacing name given, and answers it as one image: as served, or where a square is named, cut to that square from its middle as a card's picture."
+description = "Fetches the raster picture at an address, as served or cut to a square JPEG."
+manual = "fetch_raster.md"
 input = "raster.json"
 hints = { read_only = true, open_world = true }
 system = true
@@ -22,7 +23,8 @@ system = true
 [[entry]]
 namespace = "explorer"
 name = "fetch_page"
-description = "Fetches a page directly, checking the address and each redirect, and reads at most 512 KiB of it: the address it ended at, its content type, and its markup decoded as its charset says."
+description = "Fetches a page directly and returns its final address, content type and at most 512 KiB of its markup."
+manual = "fetch_page.md"
 input = "paced.json"
 output = "fetch_page.output.json"
 hints = { read_only = true, open_world = true }
@@ -31,7 +33,8 @@ system = true
 [[entry]]
 namespace = "explorer"
 name = "link_preview"
-description = "Reads a page directly as a link previewer, checking the address and each redirect and reading at most 512 KiB of it, and answers what its head declares for a preview: the address it ended at, title, description, site name and picture address, each null where it declares none."
+description = "Reads the preview a page's head declares: title, description, site name and picture."
+manual = "link_preview.md"
 input = "paced.json"
 output = "link_preview.output.json"
 hints = { read_only = true, open_world = true }
@@ -40,7 +43,8 @@ system = true
 [[entry]]
 namespace = "explorer"
 name = "search_engines"
-description = "Answers each search engine a search may query, in the roster's order, with its state as it was last seen, and how long an engine rests for each kind of refusal."
+description = "Lists the search engines with their last-seen state and the rest each kind of refusal costs."
+manual = "search_engines.md"
 input = "search_engines.json"
 output = "search_engines.output.json"
 hints = { read_only = true, open_world = true }
@@ -49,7 +53,8 @@ system = true
 [[entry]]
 namespace = "explorer"
 name = "search_images"
-description = "Asks the image search engines directly and answers each picture as fields rather than a snippet: its direct address, the page it stands on, title, creator, publisher, pixel dimensions, media type and licence, each as the source states it and null where it states none."
+description = "Searches the image engines and returns each picture's address, page, creator, size and licence as fields."
+manual = "search_images.md"
 input = "search_images.json"
 output = "search_images.output.json"
 hints = { read_only = true, open_world = true }

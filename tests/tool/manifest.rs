@@ -14,6 +14,7 @@ timeout = 30
 namespace = "worker"
 name = "echo_back"
 description = "Says the text back."
+manual = "echo.md"
 input = "echo.json"
 capabilities = ["graph.read"]
 hints = { read_only = true }
@@ -39,7 +40,7 @@ fn a_manifest_reads_with_its_entries_bundles_listing_and_card() {
   assert_eq!(entry.bundle["room.chat"].shown, ["text"]);
   assert_eq!(entry.listing.as_ref().unwrap().order, 2);
   assert_eq!(manifest.card.as_ref().unwrap()["service"].as_str(), Some("echo"));
-  assert_eq!(manifest.named_files(), ["echo.json", "tool.toml"]);
+  assert_eq!(manifest.named_files(), ["echo.json", "echo.md", "tool.toml"]);
   assert!(!manifest.typescript());
 }
 
@@ -55,6 +56,7 @@ fn a_manifest_breaking_a_rule_is_refused_with_why() {
       .contains("asks for no capability")
   );
   assert!(refused(&MANIFEST_TEXT.replace("echo.json", "../echo.json"), "echo").contains("beside"));
+  assert!(refused(&MANIFEST_TEXT.replace("echo.md", "../echo.md"), "echo").contains("its manual"));
   assert!(refused(&MANIFEST_TEXT.replace(r#""worker""#, r#""toolbook""#), "echo").contains("namespace"));
   assert_eq!(
     refused(&format!("{MANIFEST_TEXT}\n[helper]\ndescription = \"x\"\n"), "echo"),

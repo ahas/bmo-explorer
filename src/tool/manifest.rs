@@ -135,6 +135,9 @@ pub struct Entry {
   #[serde(default)]
   pub title: Option<String>,
   pub description: String,
+  /// The manual's file, beside the manifest: how the entry is called, read with its description.
+  #[serde(default)]
+  pub manual: Option<String>,
   /// The input schema's file, beside the manifest.
   pub input: String,
   /// The output schema's file, where it answers an object.
@@ -362,6 +365,10 @@ impl Manifest {
           return Err(format!("{at}: its schema `{file}` does not stand beside the manifest"));
         }
       }
+
+      if let Some(file) = entry.manual.as_ref().filter(|file| !beside(file)) {
+        return Err(format!("{at}: its manual `{file}` does not stand beside the manifest"));
+      }
     }
 
     if let Some(resources) = &self.resources
@@ -380,12 +387,16 @@ impl Manifest {
     Ok(())
   }
 
-  /// The files of the folder the manifest itself names: the manifest and every schema.
+  /// The files of the folder the manifest itself names: the manifest, every schema and every manual.
   pub fn named_files(&self) -> Vec<String> {
     let mut files = vec![MANIFEST.to_owned()];
 
     for entry in &self.entries {
-      files.extend(std::iter::once(entry.input.clone()).chain(entry.output.clone()));
+      files.extend(
+        std::iter::once(entry.input.clone())
+          .chain(entry.output.clone())
+          .chain(entry.manual.clone()),
+      );
     }
 
     files.sort();

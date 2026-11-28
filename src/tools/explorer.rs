@@ -155,7 +155,8 @@ pub struct FetchRaster;
 impl Tool for FetchRaster {
   const NAME: &'static str = "fetch_raster";
   const NAMESPACE: &'static str = "explorer";
-  const DESCRIPTION: &'static str = "Fetches the raster picture behind an address by the checked direct road, paced per host under the pacing name given, and answers it as one image: as served, or where a square is named, cut to that square from its middle as a card's picture.";
+  const DESCRIPTION: &'static str =
+    "Fetches the raster picture at an address, as served or cut to a square JPEG.";
   const HINTS: Hints = READS;
   const CAPABILITIES: &'static [&'static str] = &[];
   const SYSTEM: bool = true;
@@ -217,7 +218,7 @@ pub struct FetchPage;
 impl Tool for FetchPage {
   const NAME: &'static str = "fetch_page";
   const NAMESPACE: &'static str = "explorer";
-  const DESCRIPTION: &'static str = "Fetches a page directly, checking the address and each redirect, and reads at most 512 KiB of it: the address it ended at, its content type, and its markup decoded as its charset says.";
+  const DESCRIPTION: &'static str = "Fetches a page directly and returns its final address, content type and at most 512 KiB of its markup.";
   const HINTS: Hints = READS;
   const CAPABILITIES: &'static [&'static str] = &[];
   const SYSTEM: bool = true;
@@ -257,7 +258,8 @@ pub struct PreviewLink;
 impl Tool for PreviewLink {
   const NAME: &'static str = "link_preview";
   const NAMESPACE: &'static str = "explorer";
-  const DESCRIPTION: &'static str = "Reads a page directly as a link previewer, checking the address and each redirect and reading at most 512 KiB of it, and answers what its head declares for a preview: the address it ended at, title, description, site name and picture address, each null where it declares none.";
+  const DESCRIPTION: &'static str =
+    "Reads the preview a page's head declares: title, description, site name and picture.";
   const HINTS: Hints = READS;
   const CAPABILITIES: &'static [&'static str] = &[];
   const SYSTEM: bool = true;
@@ -323,7 +325,8 @@ pub struct SearchEngines;
 impl Tool for SearchEngines {
   const NAME: &'static str = "search_engines";
   const NAMESPACE: &'static str = "explorer";
-  const DESCRIPTION: &'static str = "Answers each search engine a search may query, in the roster's order, with its state as it was last seen, and how long an engine rests for each kind of refusal.";
+  const DESCRIPTION: &'static str =
+    "Lists the search engines with their last-seen state and the rest each kind of refusal costs.";
   const HINTS: Hints = READS;
   const CAPABILITIES: &'static [&'static str] = &[];
   const SYSTEM: bool = true;
@@ -396,7 +399,7 @@ pub struct SearchImages;
 impl Tool for SearchImages {
   const NAME: &'static str = "search_images";
   const NAMESPACE: &'static str = "explorer";
-  const DESCRIPTION: &'static str = "Asks the image search engines directly and answers each picture as fields rather than a snippet: its direct address, the page it stands on, title, creator, publisher, pixel dimensions, media type and licence, each as the source states it and null where it states none.";
+  const DESCRIPTION: &'static str = "Searches the image engines and returns each picture's address, page, creator, size and licence as fields.";
   const HINTS: Hints = READS;
   const CAPABILITIES: &'static [&'static str] = &[];
   const SYSTEM: bool = true;

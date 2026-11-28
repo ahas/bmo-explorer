@@ -124,8 +124,9 @@ flowchart TD
 
 ## The harness plugin
 
-- **`plugin/skills/bmo-explorer/SKILL.md`** is the `bmo-explorer` skill: when a harness uses the server, how
-  it starts it, what it does first and what each failure means.
+- **`plugin/skills/bmo-explorer/SKILL.md`** is the `bmo-explorer` skill: how a session calls the web tools the
+  tool host places (below) through `bmo use`, what each answers, and what to do with each refusal. When a tool
+  is used is the service's holder line's, not the skill's.
 
 ## The tools a tool host places
 
@@ -153,6 +154,10 @@ states it (its `docs/api.md`, 「The call protocol」); every tool here speaks v
   third and `research` after them, each line headed with its name and saying what it answers, and a site tool's
   lines after them in the order of the date it was made. A record whose capabilities hold no `web.branches` is
   shown no `research`, and so is told of no branch.
+- **Every entry names its manual** with `manual`, a Markdown file beside its manifest: `manual.md` in a folder of
+  one entry, `<name>.md` in `tools/explorer`. A manual says how the entry is called: its arguments, its answer,
+  and each refusal with what to do next. An entry's `description` is one short line of what it does. A manifest
+  whose manual stands outside its folder, or is not there, does not read.
 - **No entry here declares a grant,** so a call of one is checked against the record's capabilities alone.
 - **No manifest here names a `timeout`:** the tool host ends a call only when it answers or its caller goes away
   (the tool host's `docs/api.md`, 「The manifest」), and a call that ends drops its read in the helper with it
@@ -193,8 +198,8 @@ Of it the tools read:
 A research run at the thorough or the exhaustive depth opens one research branch per angle: a separate run on
 the search line's branch instructions, with the web tools, that researches the angle and hands back working
 notes. `web/research`, handed `angle`, asks the record's web helper, which asks the research unit the record
-names to open the branch and drops every request still waiting as the reading closes. Its description tells the
-run that a branch first takes a place in the common co-worker pool, that a refusal is final for that request,
+names to open the branch and drops every request still waiting as the reading closes. Its manual tells the run
+that a branch first takes a place in the common co-worker pool, that a refusal is final for that request,
 that several branches go side by side as separate calls, and that what comes back is unchecked working notes. It
 is marked read-only, so a harness sends a turn's branch calls side by side; each call waits on its own branch
 alone, as long as the branch runs.

@@ -23,7 +23,8 @@ impl Tool for Research {
   const NAME: &'static str = "research";
   const NAMESPACE: &'static str = "web";
   const TITLE: Option<&'static str> = Some("Research");
-  const DESCRIPTION: &'static str = "Opens one research branch: a separate run that researches the angle you give it with the web tools and returns its notes when it has finished, which takes a minute or two. It takes a place in the common co-worker pool first and waits for one. The run's allowance and the pool decide, and a refusal is final for that request. Several branches may be opened in parallel with separate calls, and opening them together is how a turn's angles run side by side rather than one after another. What a branch returns is unchecked working notes.";
+  const DESCRIPTION: &'static str =
+    "Opens one research branch over an angle and returns its working notes when it ends.";
   // It changes nothing on this machine and says so: Claude Code sends the calls of a tool side by side only
   // when it is marked read-only, and one at a time otherwise, which would run a turn's branches in series
   // however many places the pool has free.

@@ -16,7 +16,8 @@ shared = ["web"]
 namespace = "web"
 name = "research"
 title = "Research"
-description = "Opens one research branch: a separate run that researches the angle you give it with the web tools and returns its notes when it has finished, which takes a minute or two. It takes a place in the common co-worker pool first and waits for one. The run's allowance and the pool decide, and a refusal is final for that request. Several branches may be opened in parallel with separate calls, and opening them together is how a turn's angles run side by side rather than one after another. What a branch returns is unchecked working notes."
+description = "Opens one research branch over an angle and returns its working notes when it ends."
+manual = "manual.md"
 input = "research.json"
 hints = { read_only = true, open_world = true }
 capabilities = ["web.branches"]

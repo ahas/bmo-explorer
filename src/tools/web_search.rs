@@ -49,7 +49,7 @@ impl Tool for WebSearch {
   const NAME: &'static str = "web_search";
   const NAMESPACE: &'static str = "web";
   const TITLE: Option<&'static str> = Some("Web search");
-  const DESCRIPTION: &'static str = "Searches the web by asking the search engines directly and returns their results as they are: title, URL and snippet per hit, nothing summarized. Run more than one query when the first does not settle the question, then open the pages that matter with web_fetch.";
+  const DESCRIPTION: &'static str = "Searches the web through the search engines directly and returns each hit's title, URL and snippet, unsummarized.";
   // It changes nothing on this machine and says so, which lets Claude Code send a turn's searches side by
   // side.
   const HINTS: Hints = Hints {

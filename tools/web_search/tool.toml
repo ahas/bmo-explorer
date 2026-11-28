@@ -14,7 +14,8 @@ shared = ["web"]
 namespace = "web"
 name = "web_search"
 title = "Web search"
-description = "Searches the web by asking the search engines directly and returns their results as they are: title, URL and snippet per hit, nothing summarized. Run more than one query when the first does not settle the question, then open the pages that matter with web_fetch."
+description = "Searches the web through the search engines directly and returns each hit's title, URL and snippet, unsummarized."
+manual = "manual.md"
 input = "web_search.json"
 hints = { read_only = true, open_world = true }
 capabilities = ["web.read"]
