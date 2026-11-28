@@ -18,7 +18,7 @@ bmo use web/web_captcha --json '{"url": "<url>"}'
 
 Plain text. The first line is one of:
 
-- `CHALLENGE CLEARED`: a challenge stood and the read after it came through.
+- `CHALLENGE CLEARED`: the page showed a challenge, it was solved, and the page read after it came through.
 - `CHALLENGE REMAINS`: the page came back with its challenge still in it.
 - `NO CHALLENGE`: the browser met none.
 
