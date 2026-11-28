@@ -78,7 +78,7 @@ function built(packages: string[]): Map<string, string> {
 function placed(source: string, into: string, executable?: string): void {
   mkdirSync(into, { recursive: true });
 
-  for (const file of new Bun.Glob("*.{toml,json}").scanSync(source)) {
+  for (const file of new Bun.Glob("*.{toml,json,md}").scanSync(source)) {
     copyFileSync(join(source, file), join(into, file));
   }
 

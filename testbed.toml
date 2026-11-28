@@ -69,8 +69,8 @@ bmo_dir="$(dirname "$(command -v bmo)")"
 ln -sfn "$HOME/.local/share/bmo-explorer/deploy/bin/bmo-explorer" "$bmo_dir/bmo-explorer"
 '''
 
-# Each tool placed as one folder, its release executable beside its manifest and schemas, and registered with
-# the tool host as this repository's own, allowing each capability and grant its entries ask for.
+# Each tool placed as one folder, its release executable beside its manifest, schemas and manuals, and registered
+# with the tool host as this repository's own, allowing each capability and grant its entries ask for.
 [[deploy.step]]
 id = "register-web-helper"
 phase = "before-flip"
@@ -89,7 +89,7 @@ command = '''
 set -eu
 rm -rf tools/web_search/.placed
 mkdir -p tools/web_search/.placed
-cp bin/web-search-tool tools/web_search/tool.toml tools/web_search/*.json tools/web_search/.placed/
+cp bin/web-search-tool tools/web_search/tool.toml tools/web_search/*.json tools/web_search/*.md tools/web_search/.placed/
 bmo pocket put tools/web_search/.placed --placed --service bmo-explorer --allow web.read
 '''
 
@@ -100,7 +100,7 @@ command = '''
 set -eu
 rm -rf tools/web_fetch/.placed
 mkdir -p tools/web_fetch/.placed
-cp bin/web-fetch-tool tools/web_fetch/tool.toml tools/web_fetch/*.json tools/web_fetch/.placed/
+cp bin/web-fetch-tool tools/web_fetch/tool.toml tools/web_fetch/*.json tools/web_fetch/*.md tools/web_fetch/.placed/
 bmo pocket put tools/web_fetch/.placed --placed --service bmo-explorer --allow web.read
 '''
 
@@ -111,7 +111,7 @@ command = '''
 set -eu
 rm -rf tools/web_captcha/.placed
 mkdir -p tools/web_captcha/.placed
-cp bin/web-captcha-tool tools/web_captcha/tool.toml tools/web_captcha/*.json tools/web_captcha/.placed/
+cp bin/web-captcha-tool tools/web_captcha/tool.toml tools/web_captcha/*.json tools/web_captcha/*.md tools/web_captcha/.placed/
 bmo pocket put tools/web_captcha/.placed --placed --service bmo-explorer --allow web.read
 '''
 
@@ -122,7 +122,7 @@ command = '''
 set -eu
 rm -rf tools/research/.placed
 mkdir -p tools/research/.placed
-cp bin/research-tool tools/research/tool.toml tools/research/*.json tools/research/.placed/
+cp bin/research-tool tools/research/tool.toml tools/research/*.json tools/research/*.md tools/research/.placed/
 bmo pocket put tools/research/.placed --placed --service bmo-explorer --allow web.branches
 '''
 
@@ -133,7 +133,7 @@ command = '''
 set -eu
 rm -rf tools/explorer/.placed
 mkdir -p tools/explorer/.placed
-cp bin/explorer-tool tools/explorer/tool.toml tools/explorer/*.json tools/explorer/.placed/
+cp bin/explorer-tool tools/explorer/tool.toml tools/explorer/*.json tools/explorer/*.md tools/explorer/.placed/
 bmo pocket put tools/explorer/.placed --placed --service bmo-explorer
 '''
 
