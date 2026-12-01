@@ -198,7 +198,9 @@ Of it the tools read:
 A research run at the thorough or the exhaustive depth opens one research branch per angle: a separate run on
 the search line's branch instructions, with the web tools, that researches the angle and hands back working
 notes. `web/research`, handed `angle`, asks the record's web helper, which asks the research unit the record
-names to open the branch and drops every request still waiting as the reading closes. Its manual tells the run
+names to open the branch and drops every request still waiting as the reading closes. The angle is written in
+English; one in another language is put into English by the research unit before the branch reads it (its own
+`docs/api.md`), and explorer hands it on as given. Its manual tells the run
 that a branch first takes a place in the common co-worker pool, that a refusal is final for that request,
 that several branches go side by side as separate calls, and that what comes back is unchecked working notes. It
 is marked read-only, so a harness sends a turn's branch calls side by side; each call waits on its own branch

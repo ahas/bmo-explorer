@@ -6,7 +6,9 @@ pool. Each call waits for its own branch; send several calls at once to run seve
 
 ## Arguments
 
-- `angle` (required): the whole angle, self-contained: what to find out and what a finished answer to it is.
+- `angle` (required): the whole angle, written in English and self-contained: what to find out and what a finished
+  answer to it is. An angle in another language is put into English through the platform's translator before the
+  branch reads it, by the research unit that opens the branch; it is never refused for its language.
 
 ```
 bmo use web/research --json '{"angle": "<what to find out, and what a finished answer is>"}'

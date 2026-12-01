@@ -12,8 +12,9 @@ pub const TOOLS: &[&dyn Served] = &[&Research];
 
 #[derive(Deserialize, JsonSchema)]
 pub struct BranchInput {
-  /// The whole angle this branch researches, self-contained: what to find out and what a finished answer to
-  /// it is.
+  /// The whole angle this branch researches, written in English and self-contained: what to find out and what a
+  /// finished answer to it is. An angle in another language is put into English through the platform's translator
+  /// before the branch reads it.
   angle: NonEmpty,
 }
 
