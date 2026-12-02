@@ -11,6 +11,7 @@ use serde::Deserialize;
 
 use crate::tool::Session;
 use crate::web::address::Check;
+use crate::web::browser::road::{PLACE_VARIABLE, Roads};
 use crate::web::clock::{Clock, SystemClock};
 use crate::web::pacing::StorePacing;
 use crate::web::session::{CaptchaRead, FetchPage, FetchSlice, SessionParts, WebSession};
@@ -150,7 +151,8 @@ pub struct WebRun {
 
 impl WebRun {
   /// The reading a record's session opens: on the store's pacing under the record's data root, by the real
-  /// network and resolver, its research settings out of the record; or why the record gives it none.
+  /// network and resolver, the operator's road file under that same root, and its research settings out of the
+  /// record; or why the record gives it none.
   pub fn open(session: &Session) -> Result<Self, String> {
     let research = Research::of(session)?;
     let data_root = session.data_root()?;
@@ -165,6 +167,7 @@ impl WebRun {
           clock,
           ..Check::default()
         },
+        roads: Roads::under(&data_root, session.variable(PLACE_VARIABLE)),
         host_interval_ms: research.host_interval_ms.unwrap_or(crate::web::client::DIRECT_HOST_INTERVAL_MS),
         browsers: None,
         vision: crate::web::vision::Gateway::open(&data_root)

@@ -16,6 +16,7 @@ use crate::forms::fetch::MAX_FETCH_CHARS;
 use crate::forms::text::squeeze;
 use crate::store;
 use crate::web::address::Check;
+use crate::web::browser::road::{PLACE_VARIABLE, Roads};
 use crate::web::client::{DIRECT_HOST_INTERVAL_MS, Direct, DirectBytes, Transport, decode, network};
 use crate::web::identity::Presentation;
 use crate::web::jar::Jar;
@@ -305,12 +306,14 @@ pub struct Explorer {
 }
 
 impl Explorer {
-  /// The client over the data root's store, by the real network and resolver.
+  /// The client over the data root's store, by the real network and resolver. The road out of a browser is the
+  /// operator's file under this same root, or wherever his variable points it.
   pub fn open(data_root: &Path) -> Self {
     Self::over(WebSession::new(SessionParts {
       store: Arc::new(StorePacing::new(store::place(data_root))),
       transport: network(),
       check: Check::default(),
+      roads: Roads::under(data_root, std::env::var_os(PLACE_VARIABLE)),
       host_interval_ms: DIRECT_HOST_INTERVAL_MS,
       browsers: None,
       vision: crate::web::vision::Gateway::open(data_root)
@@ -323,6 +326,11 @@ impl Explorer {
     Self {
       session: Arc::new(session),
     }
+  }
+
+  /// The web reading this client reads with, so whoever stands the client up can ask what it reads under.
+  pub fn session(&self) -> &Arc<WebSession> {
+    &self.session
   }
 
   /// The engines asked directly, the hits as they answered them.

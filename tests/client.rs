@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use base64::Engine;
 use bmo_explorer::client::{Explorer, ImageSearchInput, RasterInput, WebSearchInput};
+use bmo_explorer::web::browser::road::Roads;
 use bmo_explorer::web::browser::{BrowserDocument, BrowserFetcher};
 use bmo_explorer::web::clock::StandingClock;
 use bmo_explorer::web::identity::PREVIEWER_AGENT;
@@ -41,6 +42,7 @@ fn client_drawing(web: Web, document: BrowserDocument) -> (Explorer, Arc<Web>, A
     store: Arc::new(MemoryPacing::default()),
     transport: web.clone(),
     check: check(StandingClock::at(1_000_000)),
+    roads: Roads::default(),
     host_interval_ms: 0,
     browsers: Some(Arc::new(move |_| made.clone())),
     vision: None,

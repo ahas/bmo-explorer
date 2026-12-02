@@ -1,14 +1,18 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::future::Future;
 use std::net::IpAddr;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
 
+use bmo_explorer::client::Explorer;
+use bmo_explorer::tool::{DATA_ROOT_VARIABLE, Session};
 use bmo_explorer::web::address::{Check, Lookup, web_url};
 use bmo_explorer::web::browser::UrlGuard;
-use bmo_explorer::web::browser::road::{FILE, Roads, guard};
+use bmo_explorer::web::browser::road::{FILE, PLACE_VARIABLE, Roads, guard};
 use bmo_explorer::web::clock::StandingClock;
 use bmo_explorer::web::error::Failure;
+use bmo_explorer::web_helper::run::WebRun;
 
 use crate::web::testing::{named, resolver};
 
@@ -297,4 +301,179 @@ async fn the_road_meets_a_browser_s_check_and_no_other_read() {
 
   assert!(passed.road.is_some(), "a browser's request is handed to the road");
   assert_eq!(named(&asked), ["site.example", "site.example"], "only now was the road asked");
+}
+
+// What a road is met with. However a file is refused, none of these words stand in the answer.
+const SECRET: &str = "opensesame";
+const NUMBER: &str = "12345";
+
+#[test]
+fn a_file_that_is_not_read_as_a_road_says_where_it_stopped_and_never_what_stands_there() {
+  for (words, where_it_stopped) in [
+    (
+      format!(
+        r#"proxy = "{PROXY}"
+password = "{SECRET}
+"#
+      ),
+      "line 2",
+    ),
+    (
+      format!(
+        r#"proxy = "{PROXY}"
+resovler = "{SECRET}"
+"#
+      ),
+      "`resovler` is not a key the road has",
+    ),
+    (
+      format!(
+        r#"[road]
+proxy = "{PROXY}"
+"#
+      ),
+      "`road` is not a key the road has",
+    ),
+    (
+      format!(
+        r#"password = "{SECRET}"
+"#
+      ),
+      "`proxy` is missing",
+    ),
+    (
+      format!(
+        r#"proxy = "{PROXY}"
+password = {NUMBER}
+"#
+      ),
+      "`password` is not written as text",
+    ),
+    (
+      format!(
+        r#"proxy = "{PROXY}"
+ends_at = "{SECRET}"
+"#
+      ),
+      "`ends_at` is not written as a moment",
+    ),
+    (
+      format!(
+        r#"proxy = "{PROXY}"
+ends_at = -1
+"#
+      ),
+      "`ends_at` is not written as a moment",
+    ),
+  ] {
+    let (_folder, roads) = file(&words);
+    let why = roads.standing(AT).unwrap_err().message;
+
+    assert!(why.contains(where_it_stopped), "{where_it_stopped} is said of the file: {why}");
+    assert!(why.contains(FILE), "the file itself is named: {why}");
+
+    for word in [SECRET, NUMBER] {
+      assert!(!why.contains(word), "what stands in the file is said back in no refusal: {why}");
+    }
+  }
+}
+
+/// A session record reading under one data root, with any variable of the operator's laid over it.
+fn record(root: &Path, named: &[(&str, &str)]) -> Session {
+  let mut variables = BTreeMap::new();
+
+  variables.insert(DATA_ROOT_VARIABLE.to_owned(), root.display().to_string());
+
+  for (key, value) in named {
+    variables.insert((*key).to_owned(), (*value).to_owned());
+  }
+
+  Session {
+    holder_name: "worker".into(),
+    variables,
+    ..Session::default()
+  }
+}
+
+/// A data root with the operator's file standing in this repository's folder of it.
+fn rooted(words: &str) -> tempfile::TempDir {
+  let root = tempfile::tempdir().unwrap();
+  let folder = root.path().join("explorer");
+
+  std::fs::create_dir_all(&folder).unwrap();
+  std::fs::write(folder.join(FILE), words).unwrap();
+
+  root
+}
+
+/// A browser's request to an address that needs no name asked: the reading stands on the real resolver, and the
+/// check answers an address written in the URL itself without asking anyone.
+const ADDRESSED: &str = "http://93.184.216.34/";
+
+#[test]
+fn a_data_root_s_road_file_stands_in_its_folder_under_the_variable_s_place() {
+  let root = tempfile::tempdir().unwrap();
+  let in_the_folder = root.path().join("explorer").join(FILE);
+
+  assert_eq!(Roads::under(root.path(), None::<String>).place, Some(in_the_folder.clone()));
+
+  // A variable that names nothing leaves the file of the root, as a machine with it unset has it.
+  assert_eq!(Roads::under(root.path(), Some(String::new())).place, Some(in_the_folder));
+  assert_eq!(
+    Roads::under(root.path(), Some("/operator/own/place.toml")).place,
+    Some(PathBuf::from("/operator/own/place.toml")),
+    "the variable is over the root"
+  );
+}
+
+#[tokio::test]
+async fn a_record_that_names_its_own_data_root_finds_the_road_set_there() {
+  let root = rooted(&written(PROXY, None, None, None));
+  let run = WebRun::open(&record(root.path(), &[])).unwrap();
+  let passed = run.session.guard()(ADDRESSED.to_owned()).await.unwrap();
+
+  assert!(
+    passed.road.is_some(),
+    "the road read is the one under the root the record names, wherever the process's own root stands"
+  );
+}
+
+#[tokio::test]
+async fn a_record_s_variable_naming_the_road_file_is_read_over_its_root() {
+  let root = rooted("proxy = \"no address at all\"\n");
+  let elsewhere = tempfile::tempdir().unwrap();
+  let place = elsewhere.path().join(FILE);
+
+  std::fs::write(&place, written(PROXY, None, None, None)).unwrap();
+
+  let named = place.display().to_string();
+  let run = WebRun::open(&record(root.path(), &[(PLACE_VARIABLE, named.as_str())])).unwrap();
+  let passed = run.session.guard()(ADDRESSED.to_owned()).await.unwrap();
+
+  assert!(
+    passed.road.is_some(),
+    "the file the variable names is read, and not the root's un-readable one"
+  );
+}
+
+#[tokio::test]
+async fn a_command_that_names_its_own_data_root_finds_the_road_set_there() {
+  let root = rooted(&written(PROXY, None, None, None));
+  // The variable naming the file outright is the process's own, and this test's root is not where it stands.
+  let client = Explorer::open(root.path());
+  let passed = client.session().guard()(ADDRESSED.to_owned()).await.unwrap();
+
+  assert!(
+    passed.road.is_some(),
+    "a reading a command stands up on a root reads its road under that root"
+  );
+}
+
+#[tokio::test]
+async fn a_root_with_no_road_file_leaves_the_browser_to_go_out_as_the_machine_does() {
+  let root = tempfile::tempdir().unwrap();
+  let run = WebRun::open(&record(root.path(), &[])).unwrap();
+  let passed = run.session.guard()(ADDRESSED.to_owned()).await.unwrap();
+
+  assert!(passed.road.is_none(), "no file stands under the root, so no road is asked for");
 }

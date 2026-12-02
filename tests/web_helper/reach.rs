@@ -2,6 +2,7 @@ use std::sync::{Arc, Mutex};
 
 use bmo_explorer::forms::Failure;
 use bmo_explorer::web::address::Check;
+use bmo_explorer::web::browser::road::Roads;
 use bmo_explorer::web::pacing::MemoryPacing;
 use bmo_explorer::web::session::{SessionParts, WebSession};
 
@@ -20,6 +21,7 @@ fn reading(trusted: bool) -> WebRun {
         allow_private: trusted,
         ..Check::default()
       },
+      roads: Roads::default(),
       host_interval_ms: 0,
       browsers: None,
       vision: None,

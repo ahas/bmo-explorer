@@ -8,6 +8,7 @@ use std::sync::Arc;
 use url::Url;
 
 use crate::web::address::{Check, host_of, web_url};
+use crate::web::browser::road::Roads;
 use crate::web::browser::{BrowserDocument, BrowserFetcher, ChallengeMark, FetchOptions, Pace, UrlGuard};
 use crate::web::classify::{Disposition, Fetched, classify};
 use crate::web::client::{Direct, DirectBytes, Transport, decode};
@@ -132,6 +133,10 @@ pub struct SessionParts {
   pub store: Arc<dyn Pacing>,
   pub transport: Arc<dyn Transport>,
   pub check: Check,
+  /// Where the operator's road file stands for this reading: the data root the store and the vision gateway of
+  /// the same reading stand under, with `BMO_BROWSER_ROAD` naming the file outright over it. Parts built by a
+  /// test name no road unless the test gives one, so a run of tests never meets the machine's own file.
+  pub roads: Roads,
   /// The pacing between two requests to one host.
   pub host_interval_ms: u64,
   /// How the browser a session falls back to is made, under the session's guard; the machine's browser where
@@ -198,10 +203,12 @@ impl WebSession {
   }
 
   /// The check a browser request passes, answering with the address it passed at and the road out standing for
-  /// it. The road is the machine's operator's to set, and this reads his file within every request
-  /// (docs/web-access.md, 「The browser's network path」); no other read of the web layer is on it.
+  /// it. The road is the machine's operator's to set, and this reads his file within every request, at the place
+  /// the reading's own data root or his variable names it: the root its store stands under, so a command or a
+  /// record that points the reading somewhere sets the road there too and the browser is never left to go out
+  /// beside it (docs/web-access.md, 「The browser's network path」). No other read of the web layer is on it.
   pub fn guard(&self) -> UrlGuard {
-    crate::web::browser::road::guard(&self.parts.check, crate::web::browser::road::Roads::on_this_machine())
+    crate::web::browser::road::guard(&self.parts.check, self.parts.roads.clone())
   }
 
   async fn browser(&self) -> Arc<dyn BrowserFetcher> {

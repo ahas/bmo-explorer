@@ -1,7 +1,8 @@
 //! The road out a browser's connections are handed to (docs/web-access.md, 「The browser's network path」).
 //!
-//! One file of this repository's folder of the data root names it, and the machine's operator is who puts that
-//! file there and takes it away: nothing in this layer chooses a road, lifts one or asks for another. The file is
+//! One file names it, under the same data root the reading it serves stands in, or at the place
+//! `BMO_BROWSER_ROAD` points it, and the machine's operator is who puts that file there and takes it away:
+//! nothing in this layer chooses a road, lifts one or asks for another. The file is
 //! read afresh within every check, so a road put there or taken away takes hold from the next request of a
 //! browser that never stopped running. Where no file stands, the browser goes out as the machine does; where one
 //! stands and does not answer, the read fails where it stands, and a request is never sent out directly instead.
@@ -23,7 +24,6 @@ use std::sync::Arc;
 use hickory_proto::op::{Message, MessageType, OpCode, Query, ResponseCode};
 use hickory_proto::rr::{Name, RecordType};
 use rand::Rng;
-use serde::Deserialize;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
@@ -37,30 +37,25 @@ pub const FILE: &str = "browser-road.toml";
 /// The variable naming the road file outright, over the one in this repository's folder.
 pub const PLACE_VARIABLE: &str = "BMO_BROWSER_ROAD";
 
-/// The variable naming the data root that folder stands in.
-const DATA_ROOT_VARIABLE: &str = "BMO_DATA_DIR";
-
-/// Where the operator's road file stands, which is nowhere on a machine no one has set a road on.
+/// Where the operator's road file stands, which is nowhere on a reading whose parts name no road at all.
 #[derive(Clone, Debug, Default)]
 pub struct Roads {
   pub place: Option<PathBuf>,
 }
 
 impl Roads {
-  /// The file as the machine has it set: `PLACE_VARIABLE` naming it, or `FILE` in this repository's folder of
-  /// the data root `DATA_ROOT_VARIABLE` names, or no place at all where neither of them stands.
-  pub fn on_this_machine() -> Self {
-    if let Some(place) = std::env::var_os(PLACE_VARIABLE).filter(|place| !place.is_empty()) {
-      return Self {
-        place: Some(PathBuf::from(place)),
-      };
-    }
+  /// The road file of one data root: the place `named` gives it where the operator's variable names one, and
+  /// `FILE` in this repository's folder of `root` where it names none. `root` is the same data root the reading
+  /// puts its store and every other part under, and `named` is the variable's value as the record or the command
+  /// hands it: the road is looked for wherever the rest of the reading was pointed, never beside some other root
+  /// the process happens to hold.
+  pub fn under(root: &Path, named: Option<impl Into<PathBuf>>) -> Self {
+    let place = named
+      .map(Into::into)
+      .filter(|place: &PathBuf| !place.as_os_str().is_empty())
+      .unwrap_or_else(|| root.join(crate::store::FOLDER).join(FILE));
 
-    Self {
-      place: std::env::var_os(DATA_ROOT_VARIABLE)
-        .filter(|root| !root.is_empty())
-        .map(|root| Path::new(&root).join(crate::store::FOLDER).join(FILE)),
-    }
+    Self { place: Some(place) }
   }
 
   /// The road file at a place of the caller's own.
@@ -78,15 +73,19 @@ impl Roads {
       return Ok(None);
     };
 
-    let written = match std::fs::read(place) {
-      Ok(written) => written,
+    let read = match std::fs::read(place) {
+      Ok(read) => read,
       Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Ok(None),
       Err(why) => return Err(not_a_road(place, &why.to_string())),
     };
+    let written = String::from_utf8_lossy(&read);
 
-    let written: Written = toml::from_str(&String::from_utf8_lossy(&written))
-      .map_err(|why| not_a_road(place, &why.to_string()))?;
-    let road = Road::of(written).map_err(|why| not_a_road(place, &why))?;
+    // The file is read as TOML's own shape of values first, and every one of them is asked for by this
+    // module's keys below rather than by a type the file has to be coerced into: coercion answers a value
+    // written in the wrong shape by repeating that value, and this file is met with a name and a word.
+    let table: toml::Table =
+      toml::from_str(&written).map_err(|why| not_a_road(place, &stopped_at(&written, &why)))?;
+    let road = Road::of(table).map_err(|why| not_a_road(place, &why))?;
 
     // A file whose end has gone by is no road asked for at all, whoever left it standing there.
     Ok(match road.ends_at {
@@ -97,7 +96,9 @@ impl Roads {
 }
 
 /// A file that is there and is not a road. The operator asked for one, so this fails the read where it stands
-/// rather than letting the request go out directly as though none had been asked for.
+/// rather than letting the request go out directly as though none had been asked for. What the road is met with
+/// stands in no answer of this kind: the reason names the file, the place in it and the shape that was wanted,
+/// and never the words written there.
 fn not_a_road(place: &Path, why: &str) -> WebError {
   WebError::new(
     format!("Browser road at {} is not read as one: {why}", place.display()),
@@ -105,22 +106,31 @@ fn not_a_road(place: &Path, why: &str) -> WebError {
   )
 }
 
-/// What the file holds, in its own words: every value written as text, so the road's address, its resolver and
-/// its secret are read as the numbers and the pair they stand for rather than as a shape the file has to be
-/// coaxed into. A key the road does not have is refused outright, so a mistyped one is met as a road that does
-/// not stand rather than a road with a piece of it silently gone.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Written {
-  proxy: String,
-  #[serde(default)]
-  user: Option<String>,
-  #[serde(default)]
-  password: Option<String>,
-  #[serde(default)]
-  resolver: Option<String>,
-  #[serde(default)]
-  ends_at: Option<u64>,
+/// Where the TOML reader stopped, and what it says about the shape it was reading. The reader's own full text
+/// prints the whole line of the file it failed on, so only its message and the place of its span are taken: the
+/// messages of that stage name a shape, `invalid basic string` or `expected newline`, and not what stands at it.
+fn stopped_at(written: &str, why: &toml::de::Error) -> String {
+  let shape = why.message().replace('\n', "; ");
+
+  match why.span() {
+    Some(span) => format!("{}: {shape}", position(written, span.start)),
+    None => shape,
+  }
+}
+
+/// Where in a file a byte of it stands, as a person reading it counts the lines and the columns.
+fn position(written: &str, at: usize) -> String {
+  let mut up_to = at.min(written.len());
+
+  while !written.is_char_boundary(up_to) {
+    up_to -= 1;
+  }
+
+  let up_to = &written[..up_to];
+  let line = up_to.matches('\n').count() + 1;
+  let tail = &up_to[up_to.rfind('\n').map_or(0, |end| end + 1)..];
+
+  format!("line {line}, column {}", tail.chars().count() + 1)
 }
 
 /// An outbound proxy every connection of a browser is handed to, as the operator's file names it.
@@ -139,18 +149,29 @@ pub struct Road {
 }
 
 impl Road {
-  /// The road the file's words make, or why they do not make one.
-  fn of(written: Written) -> Result<Self, String> {
-    let Written {
-      proxy,
-      user,
-      password,
-      resolver,
-      ends_at,
-    } = written;
+  /// The road the file's values make, or the key of theirs that does not make one. Every key the file holds is
+  /// named here, so a mistyped one is met as a road that does not stand rather than a road with a piece of it
+  /// silently gone, and nothing said of a key repeats the words written at it.
+  fn of(table: toml::Table) -> Result<Self, String> {
+    let mut proxy = None;
+    let mut user = None;
+    let mut password = None;
+    let mut resolver = None;
+    let mut ends_at = None;
+
+    for (key, value) in &table {
+      match key.as_str() {
+        "proxy" => proxy = Some(text(key, value)?),
+        "user" => user = Some(text(key, value)?),
+        "password" => password = Some(text(key, value)?),
+        "resolver" => resolver = Some(text(key, value)?),
+        "ends_at" => ends_at = Some(moment(key, value)?),
+        _ => return Err(format!("`{key}` is not a key the road has")),
+      }
+    }
 
     Ok(Self {
-      proxy: number("proxy", &proxy)?,
+      proxy: number("proxy", &proxy.ok_or_else(|| "`proxy` is missing".to_owned())?)?,
       resolver: match &resolver {
         Some(named) => Some(number("resolver", named)?),
         None => None,
@@ -208,6 +229,23 @@ impl fmt::Debug for Road {
 /// An address as the file writes it.
 fn number(key: &str, written: &str) -> Result<SocketAddr, String> {
   SocketAddr::from_str(written).map_err(|why| format!("{key} \"{written}\" is not an address: {why}"))
+}
+
+/// A key's value as the text the road reads it for. Where it is not text the reason names the key alone: a
+/// secret written in the wrong shape is refused without its words being said back.
+fn text(key: &str, value: &toml::Value) -> Result<String, String> {
+  value
+    .as_str()
+    .map(str::to_owned)
+    .ok_or_else(|| format!("`{key}` is not written as text"))
+}
+
+/// A key's value as the moment the road is over, in epoch milliseconds.
+fn moment(key: &str, value: &toml::Value) -> Result<u64, String> {
+  value
+    .as_integer()
+    .and_then(|ends| u64::try_from(ends).ok())
+    .ok_or_else(|| format!("`{key}` is not written as a moment in whole milliseconds"))
 }
 
 /// A name asked of a road's own resolver, over one connection to it.

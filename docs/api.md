@@ -32,16 +32,18 @@ flowchart TD
 - **The data root** is the folder `--data-root` names, or `BMO_DATA_DIR` where none is named; a placed tool
   reads it as `BMO_DATA_DIR` of its session record (「What a placed tool reads of its record」). This repository
   keeps its own folder in it, `explorer/`, and reads no other (docs/store.md).
-- **It reads one settings file, and it is the machine's operator's own:** `explorer/browser-road.toml`, the
-  road out every browser's connections are handed to, read within every check the browser's proxy makes
-  (docs/web-access.md, 「The browser's network path」). Where it is not there nothing is asked of it and a browser
-  goes out as the machine does; `BMO_BROWSER_ROAD` names the file where the operator keeps it elsewhere. What the
-  web layer is otherwise built with stands beside the code that reads it: the engine roster with each engine's
-  category and the rests after a refusal (docs/web-access.md, 「Rosters」), and the arguments every browser it
-  starts carries (docs/web-access.md, 「How the browser is started」).
-- **Outside the data root it reads one thing: the owner's Firefox profile,** where the machine has one, copied
-  for each browser it starts and never written to (docs/web-access.md, 「Which browser」) — unless
-  `BMO_BROWSER_ROAD` has named the road file at a place of the operator's own.
+- **It reads one settings file, and it is the machine's operator's own:** `explorer/browser-road.toml` under the
+  data root that reading itself stands in, the road out every browser's connections are handed to, read within
+  every check the browser's proxy makes (docs/web-access.md, 「The browser's network path」). Where it is not
+  there nothing is asked of it and a browser goes out as the machine does; `BMO_BROWSER_ROAD` names the file
+  outright where the operator keeps it elsewhere. What the web layer is otherwise built with stands beside the
+  code that reads it: the engine roster with each engine's category and the rests after a refusal
+  (docs/web-access.md, 「Rosters」), and the arguments every browser it starts carries
+  (docs/web-access.md, 「How the browser is started」).
+- **Outside the data root it reads the owner's Firefox profile, and the road file where his variable names
+  one:** the profile, where the machine has one, is copied for each browser it starts and never written to
+  (docs/web-access.md, 「Which browser」); the road file stands outside the data root only where
+  `BMO_BROWSER_ROAD` names it there (docs/web-access.md, 「The browser's network path」).
 - **Every answer this repository gives is English,** a sentence or a status code.
 
 ## The contract

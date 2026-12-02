@@ -3,6 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use super::testing::{FakeBrowser, Web, answer, check, cleared, pdf_of, stopped};
+use bmo_explorer::web::browser::road::Roads;
 use bmo_explorer::web::browser::{Arrived, ChallengeMark, Link};
 use bmo_explorer::web::browser::{BrowserDocument, BrowserFetcher, FetchOptions};
 use bmo_explorer::web::clock::{Clock, StandingClock};
@@ -37,6 +38,7 @@ fn session(web: Arc<Web>, browser: Arc<FakeBrowser>, clock: Arc<StandingClock>) 
     store: Arc::new(MemoryPacing::default()),
     transport: web,
     check: check(clock),
+    roads: Roads::default(),
     host_interval_ms: 0,
     browsers: Some(Arc::new(move |_| made.clone())),
     vision: None,
@@ -399,6 +401,7 @@ async fn a_page_asked_for_fresh_is_rendered_in_a_browser_of_its_own_and_ended() 
     store: Arc::new(MemoryPacing::default()),
     transport: Arc::new(Web::default()),
     check: check(StandingClock::at(1_000_000)),
+    roads: Roads::default(),
     host_interval_ms: 0,
     browsers: Some(Arc::new(move |_| {
       let browser = FakeBrowser::new(rendered());
