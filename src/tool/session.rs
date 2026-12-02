@@ -10,10 +10,10 @@ use serde_json::{Map, Value};
 /// The variable naming the data root the record's tools read.
 pub const DATA_ROOT_VARIABLE: &str = "BMO_DATA_DIR";
 
-/// One session's record. Its field names are camel case on the wire. A field the record does not know is
-/// refused rather than dropped, so an issuer that hands something new is told rather than ignored.
+/// What the tools read of one session's record. Its field names are camel case on the wire. The host judges the
+/// record and adds to its fields, so one not named here is passed over, in the record and in a grant alike.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 pub struct Session {
   /// Who holds the session, a name a tool may read.
   pub holder_name: String,
@@ -49,7 +49,6 @@ pub struct Session {
 
 /// One resource a session may act on.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Grant {
   pub resource: String,
 }

@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use crate::site::contract::Reach;
 use crate::site::helper::WebAsked;
+use crate::tool::protocol::{Asked, Handed};
 use crate::tool::{Answer, Content, Session};
 use crate::web::picture::{VIEWED_PICTURE_EDGE, fetch_raster, view};
 use crate::web::search::{DEFAULT_SEARCH_COUNT, MAX_SEARCH_COUNT, render_search_results};
@@ -18,7 +19,6 @@ use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::unix::OwnedReadHalf;
 use tokio::net::{UnixListener, UnixStream};
-use tokio::signal::unix::{SignalKind, signal};
 
 use crate::web_helper::branch;
 use crate::web_helper::run::WebRun;
@@ -219,20 +219,31 @@ async fn let_go(reading: &mut BufReader<OwnedReadHalf>) {
   while matches!(reading.read(&mut rest).await, Ok(read) if read > 0) {}
 }
 
+/// The helper started: its start read off `input` as the tool host hands it, and the record's web reading served
+/// on the socket it names until `ending` completes.
+pub async fn start(input: impl std::io::Read, ending: impl Future<Output = ()>) -> Result<(), String> {
+  let handed: Handed =
+    serde_json::from_reader(input).map_err(|why| format!("its start does not read: {why}"))?;
+  let Asked::Helper { socket } = &handed.asked else {
+    return Err("it was asked something other than a helper's start".to_owned());
+  };
+
+  serve(&handed.session, socket, ending).await
+}
+
 /// The helper's whole life for the record: its reading opened, the socket bound and said on standard output,
-/// every connection answered side by side until `SIGTERM`, and the reading closed.
-pub async fn serve(session: &Session, socket: &Path) -> Result<(), String> {
+/// every connection answered side by side until `ending` completes, and the reading closed.
+async fn serve(session: &Session, socket: &Path, ending: impl Future<Output = ()>) -> Result<(), String> {
   let run = Arc::new(WebRun::open(session)?);
   let listener =
     UnixListener::bind(socket).map_err(|why| format!("{} could not be bound: {why}", socket.display()))?;
-  let mut ending =
-    signal(SignalKind::terminate()).map_err(|why| format!("SIGTERM could not be awaited: {why}"))?;
+  let mut ending = std::pin::pin!(ending);
 
   println!("listening on {}", socket.display());
 
   loop {
     tokio::select! {
-      _ = ending.recv() => break,
+      () = &mut ending => break,
       accepted = listener.accept() => match accepted {
         Ok((stream, _)) => {
           tokio::spawn(one(run.clone(), stream));

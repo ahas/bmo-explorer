@@ -44,10 +44,18 @@ fn a_record_reads_as_the_tool_host_hands_it() {
 }
 
 #[test]
-fn a_field_the_record_does_not_know_is_refused() {
-  let read = serde_json::from_value::<Session>(json!({
-    "holderName": "worker", "namespaces": [], "capabilities": [], "grants": [], "createdAt": 1, "dataRoot": "/data",
-  }));
+fn a_field_the_record_does_not_know_is_passed_over() {
+  let known = json!({
+    "holderName": "worker", "namespaces": [], "capabilities": [], "grants": [{ "resource": "notes" }], "createdAt": 1,
+  });
+  let mut more = known.clone();
 
-  assert!(read.unwrap_err().to_string().contains("dataRoot"));
+  more["ownerAccount"] = json!("a1");
+  more["laterField"] = json!({ "any": ["thing"] });
+  more["grants"][0]["laterField"] = json!(true);
+
+  assert_eq!(
+    serde_json::from_value::<Session>(more).unwrap(),
+    serde_json::from_value::<Session>(known).unwrap()
+  );
 }

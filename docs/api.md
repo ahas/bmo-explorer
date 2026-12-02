@@ -166,9 +166,10 @@ states it (its `docs/api.md`, 「The call protocol」); every tool here speaks v
 ### What a placed tool reads of its record
 
 Every call and the helper are handed the session record the tool host's `docs/api.md` states (「The session
-record」): `holderName`, `namespaces`, `capabilities`, `grants`, `shown`, `variables`, `variablesFile`, `labels`,
-`expiresAt` and `createdAt`. A record naming a field outside these does not read, and the call fails with why.
-Of it the tools read:
+record」). The host judges the record and its fields are the host's to add to, so a field the tools do not use, of
+the record, of a grant or of what is handed beside them, is passed over whether or not this repository knows it:
+`ownerAccount`, the account a session acts for, is one. A record lacking a field the host always hands, or holding
+one the tools know in another type, does not read, and the call fails with why. Of it the tools read:
 
 - **`capabilities`,** which decide the form a session holds an entry in, whole or its bundle's.
 - **`BMO_DATA_DIR`,** the data root: from the record's `variables`, or from the call's environment where they

@@ -2,27 +2,28 @@
 //! and serving the record's web tools on the socket it names until it is asked to end (the tool host's
 //! docs/mcp-host.md, 「Shared helpers」).
 
-use bmo_explorer::tool::protocol::{Asked, Handed};
+use std::process::ExitCode;
+
+use tokio::signal::unix::{SignalKind, signal};
 
 #[tokio::main]
-async fn main() -> std::process::ExitCode {
-  let handed: Handed = match serde_json::from_reader(std::io::stdin().lock()) {
-    Ok(handed) => handed,
+async fn main() -> ExitCode {
+  let mut terminated = match signal(SignalKind::terminate()) {
+    Ok(terminated) => terminated,
     Err(why) => {
-      eprintln!("web helper: its start does not read: {why}");
-      return std::process::ExitCode::FAILURE;
+      eprintln!("web helper: SIGTERM could not be awaited: {why}");
+      return ExitCode::FAILURE;
     }
   };
-  let Asked::Helper { socket } = &handed.asked else {
-    eprintln!("web helper: it was asked something other than a helper's start");
-    return std::process::ExitCode::FAILURE;
+  let ending = async move {
+    terminated.recv().await;
   };
 
-  match bmo_explorer::web_helper::serve::serve(&handed.session, socket).await {
-    Ok(()) => std::process::ExitCode::SUCCESS,
+  match bmo_explorer::web_helper::serve::start(std::io::stdin().lock(), ending).await {
+    Ok(()) => ExitCode::SUCCESS,
     Err(why) => {
       eprintln!("web helper: {why}");
-      std::process::ExitCode::FAILURE
+      ExitCode::FAILURE
     }
   }
 }

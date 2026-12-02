@@ -14,5 +14,4 @@ test = false
 [dependencies]
 # The reading itself and the call protocol it is started by, both this repository's own.
 bmo-explorer = { path = "../../.." }
-serde_json.workspace = true
 tokio.workspace = true

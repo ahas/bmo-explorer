@@ -148,7 +148,8 @@ test.skipIf(host === "" || !existsSync(host) || !existsSync(pocket))("a placed s
 
     return { status: answer.status, said: await answer.json() };
   };
-  // The record names the data root the web helper's store stands in, since the host hands a call none of its own.
+  // The record names the data root the web helper's store stands in, since the host hands a call none of its own,
+  // and the account it acts for, as a session standing for a person does.
   const record = {
     holderName: "tester",
     namespaces: ["web"],
@@ -156,6 +157,7 @@ test.skipIf(host === "" || !existsSync(host) || !existsSync(pocket))("a placed s
     grants: [],
     shown: ["web/web_search", "web/web_fetch"],
     variables: { BMO_DATA_DIR: data },
+    ownerAccount: "a1",
     labels: { research: { strategy: "direct-only" } },
     ttlMs: 600_000,
   };
@@ -186,6 +188,6 @@ test.skipIf(host === "" || !existsSync(host) || !existsSync(pocket))("a placed s
   const own = await called(port, token, "toolbook", "call", { tool: "web/wrapped_pages", arguments: { url: wrapped } });
   const claimed = await called(port, token, "web", "web_fetch", { url: wrapped });
 
-  expect(own).toStartWith("ERROR: Private web address is not allowed: localhost");
+  expect(own).toStartWith("ERROR: Private or non-routable web address is not allowed: ::1");
   expect(claimed).toBe(own);
 }, 600_000);
