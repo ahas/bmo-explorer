@@ -12,6 +12,7 @@ mod browser_places;
 mod browser_profile;
 mod browser_proxy;
 mod browser_road;
+mod browser_road_change;
 mod browser_track;
 mod client;
 mod identity;

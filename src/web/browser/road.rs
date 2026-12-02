@@ -4,8 +4,12 @@
 //! `BMO_BROWSER_ROAD` points it, and the machine's operator is who puts that file there and takes it away:
 //! nothing in this layer chooses a road, lifts one or asks for another. The file is
 //! read afresh within every check, so a road put there or taken away takes hold from the next request of a
-//! browser that never stopped running. Where no file stands, the browser goes out as the machine does; where one
-//! stands and does not answer, the read fails where it stands, and a request is never sent out directly instead.
+//! browser that never stopped running. What a browser holds of the road it started under — a page in its memory,
+//! a connection it opened — is never asked of that road again, so the road standing when a read begins is read
+//! within that read's own check as well, and a browser started under another is ended before it answers anything
+//! (docs/web-access.md, 「The browser's network path」). Where no file stands, the browser goes out as the machine
+//! does; where one stands and does not answer, the read fails where it stands, and a request is never sent out
+//! directly instead.
 //!
 //! Every check the guard makes holds over a road: the name is resolved, every address it answers with is refused
 //! or passed exactly as it was without a road, and only the address that passed is handed on. The name itself
@@ -337,7 +341,8 @@ impl Lookup for RoadLookup {
 /// at that moment names, answering with the address that passed and the road its connection is handed to.
 ///
 /// The file is read within every check, so a road put there or taken away takes hold from the next request of a
-/// browser that was never restarted.
+/// browser that was never restarted. The road a read's own check answers with is the road its browser was
+/// started under, and that browser is kept only for reads answered the same way.
 pub fn guard(check: &Check, roads: Roads) -> UrlGuard {
   let (check, roads) = (check.clone(), Arc::new(roads));
 

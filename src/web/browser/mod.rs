@@ -434,19 +434,27 @@ impl Drop for Using<'_> {
   }
 }
 
-type Held = Option<Box<dyn Running>>;
+/// One browser that runs, and the road its connections were placed on when it started. A browser belongs to
+/// that road alone: what a page read in it leaves behind — the page standing in its memory, the connection it
+/// opened through this layer's proxy — is never asked of the road again.
+struct Started {
+  running: Box<dyn Running>,
+  road: Option<Arc<road::Road>>,
+}
 
 struct Inner {
   guard: UrlGuard,
   product: Box<dyn Product>,
-  // Held while one piece of work drives the browser, so one navigation runs at a time.
-  running: tokio::sync::Mutex<Held>,
+  // The one browser this reading keeps, held while one piece of work drives it, so one navigation runs at a
+  // time.
+  running: tokio::sync::Mutex<Option<Started>>,
   busy: AtomicUsize,
   idle: Mutex<Option<JoinHandle<()>>>,
   closing: AtomicBool,
 }
 
-/// A real browser of one product, started when first asked and ended when closed or idle.
+/// A real browser of one product, started when first asked, ended when closed or idle, and ended when the road
+/// its reads go by changes.
 #[derive(Clone)]
 pub struct Browser {
   inner: Arc<Inner>,
@@ -466,23 +474,35 @@ impl Browser {
     }
   }
 
-  // The browser this work drives, started where none runs.
-  async fn ensure<'a>(&self, running: &'a mut Held) -> WebResult<&'a dyn Running> {
+  // The browser this read drives, this read holding it: the one already running where it started under the road
+  // this read is placed on, and a fresh one where none runs, where the running one is gone, or where the road has
+  // changed — a browser of one road answers no read under another (docs/web-access.md, 「The browser's network
+  // path」).
+  async fn ensure<'a>(
+    &self,
+    kept: &'a mut Option<Started>,
+    road: Option<Arc<road::Road>>,
+  ) -> WebResult<&'a dyn Running> {
     if self.inner.closing.load(Ordering::SeqCst) {
       return Err(WebError::new("The browser session is closing", Failure::BrowserUnavailable));
     }
 
-    if running.as_ref().is_some_and(|held| !held.is_open())
-      && let Some(gone) = running.take()
-    {
-      gone.shut_down().await;
+    let gives_way = kept.as_ref().is_some_and(|started| started.road != road || !started.running.is_open());
+
+    if gives_way && let Some(gone) = kept.take() {
+      gone.running.shut_down().await;
     }
 
-    if running.is_none() {
-      *running = Some(self.inner.product.start(&self.inner.guard).await?);
+    if kept.is_none() {
+      *kept = Some(Started {
+        running: self.inner.product.start(&self.inner.guard).await?,
+        road,
+      });
     }
 
-    Ok(running.as_deref().expect("a browser was just started"))
+    let started = kept.as_ref().expect("a browser was just started");
+
+    Ok(&*started.running)
   }
 
   async fn snapshot(running: &dyn Running) -> WebResult<BrowserDocument> {
@@ -602,13 +622,14 @@ impl Browser {
     (self.inner.guard)(document.url.clone()).await.map(|_| ())
   }
 
+  // The page the read asked for, read in the browser the read holds. Its address was checked, and the road it
+  // goes by read from the operator's file, by the read that came here.
   async fn navigate(
     &self,
     running: &dyn Running,
     url: &str,
     options: &FetchOptions,
   ) -> WebResult<BrowserDocument> {
-    (self.inner.guard)(url.to_owned()).await?;
     let mut document = self.read_opened(running, url, options).await?;
 
     self.check_landing(running, url, &document).await?;
@@ -656,7 +677,7 @@ impl Browser {
       if inner.busy.load(Ordering::SeqCst) == 0
         && let Some(gone) = running.take()
       {
-        gone.shut_down().await;
+        gone.running.shut_down().await;
       }
     });
 
@@ -665,6 +686,11 @@ impl Browser {
 
   /// One page read as the browser renders it, behind whatever this browser is already doing, counted so the
   /// browser ends once it has stood unused for the idle length.
+  ///
+  /// A read that comes while another holds the browser waits for it, and the address is checked once the browser
+  /// stands this read's own: that check both refuses a read before any browser is started for it — and ends
+  /// none — and answers the road this read goes by, which is the road the browser was started under or the one
+  /// it gives way to (docs/web-access.md, 「The browser's network path」).
   pub async fn read(&self, url: &str, options: FetchOptions) -> WebResult<BrowserDocument> {
     self.inner.busy.fetch_add(1, Ordering::SeqCst);
 
@@ -674,10 +700,11 @@ impl Browser {
       idle.abort();
     }
 
-    let mut running = self.inner.running.lock().await;
-    let held = self.ensure(&mut running).await?;
+    let mut kept = self.inner.running.lock().await;
+    let road = (self.inner.guard)(url.to_owned()).await?.road;
+    let running = self.ensure(&mut kept, road).await?;
 
-    self.navigate(held, url, &options).await
+    self.navigate(running, url, &options).await
   }
 
   /// The browser ended for good, with everything started for it.
@@ -689,7 +716,7 @@ impl Browser {
     }
 
     if let Some(gone) = self.inner.running.lock().await.take() {
-      gone.shut_down().await;
+      gone.running.shut_down().await;
     }
   }
 }

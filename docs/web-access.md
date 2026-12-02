@@ -321,7 +321,8 @@
   beside a road set under the root its own reading was given. It is read within every check, so a road put there
   or taken away holds from the next request of a browser that never stopped running.
   Every request is placed by the file as it stands when that request is checked, so the requests later in one
-  page follow a change made while it was being read. The file changing ends no read and restarts nothing.
+  page follow a change made while it was being read. The file changing ends no read and restarts nothing that
+  stands under way.
   - Nothing in the web layer chooses a road, lifts one or asks for another: no block, no cause, no retry and no
     remedy moves it, and no road at all is the ordinary state of a machine no one has set one on.
   - Where the file stands, its proxy is met with the name and the word the file names with it, and the
@@ -358,6 +359,23 @@
   - A name with no address fails only its own request, as it does in any browser, unless it is the
     page's own document. An advertisement's host retired from the DNS leaves the page around it
     readable.
+- **A browser belongs to the road it started under, and to that one alone.** What a page read in a
+  browser leaves behind stays there whatever the file says now: the page standing in the browser's
+  memory, which a second read of the same address is answered from with no request at all, and the
+  connection it opened through this layer's proxy, which is placed by the road standing when it was
+  made and never asked again. So a read waits for the browser it queued behind, and its address is
+  checked — and the road it goes by read from the file — only once the browser stands this read's
+  own, never from the moment it queued. Where that road is not the one the browser standing there
+  started under, that browser ends as any browser of this layer ends (「Lifetime and cleanup」) and a
+  fresh one starts on the road of the moment; where the address is refused, the read ends there and
+  the standing browser is kept for the next one. A read already under way is never moved: it is
+  answered on the road its own browser started under, and that browser gives way when the read after
+  it is given one. Where the road has not changed, the browser running is kept on, as it is today.
+  - **What counts as another road** is whatever decides where the browser's connections go: the file's
+    proxy, the name it is met with and the word with it, the resolver it names, and the moment the road
+    is over. A road that ends on its own therefore takes hold at the read that follows it, whoever left
+    the file standing. Where the address check answers no address at all, the file places nothing, and no change
+    of it lets a browser go.
 
 ### Lifetime and cleanup
 
