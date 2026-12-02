@@ -3,13 +3,17 @@
 
 use std::collections::HashMap;
 use std::future::Future;
-use std::net::IpAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
 use bytes::Bytes;
 use futures_util::StreamExt;
+use hickory_proto::op::{Message, MessageType, OpCode, ResponseCode};
+use hickory_proto::rr::{RData, Record, RecordType};
 use http::{HeaderMap, HeaderValue};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
 
 use bmo_explorer::web::address::{Check, Lookup};
 use bmo_explorer::web::browser::challenge::{Attempt, Outcome};
@@ -275,4 +279,309 @@ pub fn pdf_of(pages: &[&str]) -> Vec<u8> {
     objects.len() + 1
   ));
   body.into_bytes()
+}
+
+/// What a stand-in outbound proxy or resolver keeps of the connections it was met on.
+#[derive(Debug, Default)]
+pub struct Account {
+  /// The methods each client offered, one entry per connection.
+  pub offered: Vec<Vec<u8>>,
+  /// The name and word each client was met with, where it was met with any.
+  pub credentials: Vec<Option<(String, String)>>,
+  /// Where each connection was told to go: an address number, or a name spelled out where a client handed the
+  /// road a name to choose an address from itself.
+  pub asked_for: Vec<String>,
+  /// Every name it was asked to resolve, in the order it was asked.
+  pub named: Vec<String>,
+}
+
+type Kept = Arc<Mutex<Account>>;
+
+/// Where a stand-in was told to send each connection.
+pub fn asked(kept: &Kept) -> Vec<String> {
+  held(kept).asked_for.clone()
+}
+
+/// Which names a stand-in was asked about.
+pub fn named(kept: &Kept) -> Vec<String> {
+  held(kept).named.clone()
+}
+
+/// Which name and word each connection was met with.
+pub fn met_with(kept: &Kept) -> Vec<Option<(String, String)>> {
+  held(kept).credentials.clone()
+}
+
+fn held(kept: &Kept) -> std::sync::MutexGuard<'_, Account> {
+  kept.lock().unwrap_or_else(|left| left.into_inner())
+}
+
+fn noted(kept: &Kept, one: impl FnOnce(&mut Account)) {
+  one(&mut held(kept));
+}
+
+fn lossy(written: &[u8]) -> String {
+  String::from_utf8_lossy(written).into_owned()
+}
+
+/// An outbound proxy on a loopback port of its own: it answers a SOCKS5 handshake the way the two RFCs that
+/// define it say, carries the bytes it is given on to `carries_to`, and keeps an account of what every client
+/// asked it for. Where `asks` names a pair it asks for them (RFC 1929) and lets only that pair through.
+///
+/// Nothing in this tree serves SOCKS5, since the road out uses only the client half of it, so the server half a
+/// test stands a road on is written here. What it reads is the fixed handshake and nothing looser: the version,
+/// how many methods are offered and which, then the name and the word where they are asked for, then the four or
+/// sixteen bytes of an address and the two of its port. A client that hands the road a name where an address
+/// belongs is seen handing it one, which is itself among what these tests hold.
+pub async fn outbound_proxy(carries_to: SocketAddr, asks: Option<(String, String)>) -> (u16, Kept) {
+  let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+  let port = listener.local_addr().unwrap().port();
+  let kept = Arc::new(Mutex::new(Account::default()));
+  let watched = kept.clone();
+
+  tokio::spawn(async move {
+    loop {
+      let Ok((client, _)) = listener.accept().await else {
+        continue;
+      };
+      let (kept, asks) = (watched.clone(), asks.clone());
+
+      tokio::spawn(async move {
+        met(client, carries_to, asks, kept).await;
+      });
+    }
+  });
+
+  (port, kept)
+}
+
+// One connection: the handshake it was met with, the place it was told to reach, and the bytes carried there.
+// A handshake that never finished leaves its account behind all the same, which is what a failing test reads.
+async fn met(
+  mut client: TcpStream,
+  to: SocketAddr,
+  asks: Option<(String, String)>,
+  kept: Arc<Mutex<Account>>,
+) {
+  // The greeting: the version, how many methods are offered, and which ones.
+  let mut head = [0; 2];
+
+  if client.read_exact(&mut head).await.is_err() || head[0] != 5 {
+    return;
+  }
+
+  let mut offered = vec![0; usize::from(head[1])];
+
+  if client.read_exact(&mut offered).await.is_err() {
+    return;
+  }
+
+  // The method chosen: the name and the word where this proxy has a pair to be met with, nothing where it asks
+  // for none.
+  let chosen: u8 = if asks.is_some() { 2 } else { 0 };
+
+  if client.write_all(&[5, chosen]).await.is_err() {
+    return;
+  }
+
+  let mut met = None;
+
+  if let Some((wanted_user, wanted_word)) = asks {
+    // The subnegotiation (RFC 1929): its own version, the name behind its length, the word behind its length.
+    let mut opened = [0; 2];
+
+    if client.read_exact(&mut opened).await.is_err() || opened[0] != 1 {
+      return;
+    }
+
+    let mut name = vec![0; usize::from(opened[1])];
+
+    if client.read_exact(&mut name).await.is_err() {
+      return;
+    }
+
+    let mut length = [0; 1];
+
+    if client.read_exact(&mut length).await.is_err() {
+      return;
+    }
+
+    let mut word = vec![0; usize::from(length[0])];
+
+    if client.read_exact(&mut word).await.is_err() {
+      return;
+    }
+
+    let (name, word) = (lossy(&name), lossy(&word));
+
+    met = Some((name.clone(), word.clone()));
+
+    let agreed = name == wanted_user && word == wanted_word;
+    let answer: u8 = if agreed { 0 } else { 0xff };
+
+    let _ = client.write_all(&[1, answer]).await;
+
+    if !agreed {
+      noted(&kept, |kept| kept.credentials.push(met));
+      return;
+    }
+  }
+
+  // Where it is told to go: the command, the byte held for later, and what kind of place follows them.
+  let mut request = [0; 4];
+
+  if client.read_exact(&mut request).await.is_err() {
+    return;
+  }
+
+  let asked_for = match request[3] {
+    // An address of four bytes, or of sixteen.
+    1 => number(&mut client, 4).await,
+    4 => number(&mut client, 16).await,
+    // A name: the road was handed a name to choose an address from, which is what no road is handed here.
+    3 => {
+      let mut length = [0; 1];
+
+      if client.read_exact(&mut length).await.is_err() {
+        return;
+      }
+
+      let mut written = vec![0; usize::from(length[0])];
+
+      if client.read_exact(&mut written).await.is_err() {
+        return;
+      }
+
+      format!("name:{}", lossy(&written))
+    }
+    _ => return,
+  };
+
+  let mut behind = [0; 2];
+
+  if client.read_exact(&mut behind).await.is_err() {
+    return;
+  }
+
+  let behind = u16::from_be_bytes(behind);
+
+  noted(&kept, |kept| {
+    kept.offered.push(offered);
+    kept.credentials.push(met);
+    kept.asked_for.push(format!("{asked_for}:{behind}"));
+  });
+
+  // The answer that it stands where it was told to, bound to nothing the client is told about.
+  if client.write_all(&[5, 0, 0, 1, 0, 0, 0, 0, 0, 0]).await.is_err() {
+    return;
+  }
+
+  let Ok(mut onward) = TcpStream::connect(to).await else {
+    let _ = client.write_all(&[5, 5, 0, 1, 0, 0, 0, 0, 0, 0]).await;
+    return;
+  };
+
+  let _ = tokio::io::copy_bidirectional(&mut client, &mut onward).await;
+}
+
+// An address of the number of bytes its kind says it stands at.
+async fn number(client: &mut TcpStream, of: usize) -> String {
+  let mut written = vec![0; of];
+
+  if client.read_exact(&mut written).await.is_err() {
+    return String::new();
+  }
+
+  match of {
+    4 => IpAddr::from(<[u8; 4]>::try_from(written.as_slice()).unwrap_or([0; 4])),
+    _ => IpAddr::from(<[u8; 16]>::try_from(written.as_slice()).unwrap_or([0; 16])),
+  }
+  .to_string()
+}
+
+/// A resolver on a loopback port that answers only the names written for it, and remembers every name it was
+/// asked. Its questions and answers are read and built by the same DNS library the road stands on: a test that
+/// stands a road's resolver up has no other way to answer a name, and no reason to want one.
+pub async fn resolver(answers: HashMap<String, Vec<IpAddr>>) -> (u16, Kept) {
+  let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+  let port = listener.local_addr().unwrap().port();
+  let kept = Arc::new(Mutex::new(Account::default()));
+  let watched = kept.clone();
+
+  tokio::spawn(async move {
+    loop {
+      let Ok((connection, _)) = listener.accept().await else {
+        continue;
+      };
+      let (answers, kept) = (answers.clone(), watched.clone());
+
+      tokio::spawn(async move {
+        let (mut reader, mut writer) = connection.into_split();
+
+        loop {
+          let Ok(length) = reader.read_u16().await else {
+            return;
+          };
+
+          let mut written = vec![0; usize::from(length)];
+
+          if reader.read_exact(&mut written).await.is_err() {
+            return;
+          }
+
+          let Ok(asked) = Message::from_vec(&written) else {
+            return;
+          };
+
+          let Some(question) = asked.queries.first() else {
+            return;
+          };
+
+          let name = question.name().to_string();
+          let bare = name.trim_end_matches('.').to_owned();
+          let four = question.query_type() == RecordType::A;
+          let known = answers.get(&bare);
+          let mut answer = Message::new(asked.metadata.id, MessageType::Response, OpCode::Query);
+
+          answer.metadata.recursion_desired = asked.metadata.recursion_desired;
+          answer.metadata.recursion_available = true;
+          answer.metadata.response_code =
+            if known.is_some() { ResponseCode::NoError } else { ResponseCode::NXDomain };
+          answer.queries = asked.queries.clone();
+          answer.answers = known
+            .map(|found| {
+              found
+                .iter()
+                .filter(|address| address.is_ipv4() == four)
+                .map(|address| {
+                  let data = match address {
+                    IpAddr::V4(v4) => RData::from(*v4),
+                    IpAddr::V6(v6) => RData::from(*v6),
+                  };
+
+                  Record::from_rdata(question.name().clone(), 60, data)
+                })
+                .collect()
+            })
+            .unwrap_or_default();
+
+          noted(&kept, |kept| kept.named.push(bare));
+
+          let Ok(body) = answer.to_vec() else {
+            return;
+          };
+
+          let mut framed = (body.len() as u16).to_be_bytes().to_vec();
+
+          framed.extend_from_slice(&body);
+
+          if writer.write_all(&framed).await.is_err() {
+            return;
+          }
+        }
+      });
+    }
+  });
+
+  (port, kept)
 }

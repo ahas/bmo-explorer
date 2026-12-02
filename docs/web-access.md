@@ -310,9 +310,33 @@
 
 - **No resolving of its own:** the browser never resolves names to connect by itself.
 - **Through a proxy:** every request goes through a proxy the web layer starts on loopback for that browser.
-  - The proxy resolves the name.
+  - The proxy resolves the name, or asks the road out to resolve it.
   - It refuses private, loopback, link-local and metadata addresses.
   - It connects only to the address just checked.
+- **The road out is the machine's operator's to set.** One file of this repository's folder of the data root,
+  `explorer/browser-road.toml`, names an outbound proxy that every connection of every browser this layer starts
+  is handed to, and `BMO_BROWSER_ROAD` names that file where he keeps it elsewhere. It is read within every
+  check, so a road put there or taken away holds from the next request of a browser that never stopped running.
+  Every request is placed by the file as it stands when that request is checked, so the requests later in one
+  page follow a change made while it was being read. The file changing ends no read and restarts nothing.
+  - Nothing in the web layer chooses a road, lifts one or asks for another: no block, no cause, no retry and no
+    remedy moves it, and no road at all is the ordinary state of a machine no one has set one on.
+  - Where the file stands, its proxy is met with the name and the word the file names with it, and the
+    connection is carried by it to the address the check passed. Where the file names a resolver, the names of
+    these requests are asked there rather than on the machine, which is the point of a road that reaches places
+    the machine's own resolver answers wrongly, or not at all, about. What it is met with is never written down
+    by this layer: not in an answer, not in a log, not in its store.
+  - **Every check holds over a road.** Each address the name answers with is refused or passed exactly as it is
+    without a road, and only the address that passed is handed on. The name itself never reaches the road, so
+    where a request went is decided by the check and not by whatever carries it.
+  - **The file ends the road it sets:** a moment written in it that has gone by is read as no file at all,
+    whoever left it standing there, and no one is asked to come back and take it away first.
+  - **A road that does not stand fails the read.** A file that is there and cannot be read as a road fails the
+    read where it stands, naming the file and why. A road that stands and does not answer fails it on the spot,
+    and the refusal the browser is given is a gateway's own rather than the address check's refusal: a request
+    is never sent out directly instead of the road that was asked for.
+  - **A browser's connections and nothing else** go by the road: the direct client's reads, a picture, a page's
+    head and a link preview go out as the machine itself does.
 - **https** passes the proxy as a tunnel, so TLS and certificate checks stay between the browser and the
   site.
 - **Plain http** ends with one connection per request, so one connection never continues to another

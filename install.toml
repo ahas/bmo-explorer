@@ -1,10 +1,11 @@
 # What installing the explorer on a fresh machine needs, read by the testbed's install verb (bmo-testbed's
 # docs/install.md, "The install declaration"). The repository runs no service and listens on no port: a deployment
 # places its web tools with the tool host and links its unit command beside `bmo`, so the tool host and the
-# command line stand before it. It reads no settings file (docs/api.md, "Settings and data"); its store is made
-# under the data root's `explorer/` as it is first opened (docs/store.md). Its picture reading during a challenge
-# asks the model gateway at its default address with the gateway's own key, `env/llm-gateway.key`, which agency's
-# declaration makes; with no key the challenge loop reads no picture.
+# command line stand before it. It reads one settings file, and only where the machine's operator puts one
+# there (docs/api.md, "Settings and data"); its store is made under the data root's `explorer/` as it is first
+# opened (docs/store.md). Its picture reading during a challenge asks the model gateway at its default address
+# with the gateway's own key, `env/llm-gateway.key`, which agency's declaration makes; with no key the
+# challenge loop reads no picture.
 
 install = 1
 

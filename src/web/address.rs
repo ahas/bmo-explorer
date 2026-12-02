@@ -133,20 +133,17 @@ pub fn web_url(value: &str) -> WebResult<Url> {
 }
 
 impl Check {
-  /// The check a browser request passes, answering with the address it passed at.
-  pub fn guard(&self) -> crate::web::browser::UrlGuard {
-    let check = self.clone();
-
-    Arc::new(move |url: String| {
-      let check = check.clone();
-
-      Box::pin(async move { Ok(check.resolve(&web_url(&url)?).await?.address) })
-    })
-  }
-
   /// The URL checked: its scheme, its credentials and every address its name resolves to, the lookup waited
   /// for until the resolver answers; the first address answers where the connection goes.
   pub async fn resolve(&self, url: &Url) -> WebResult<SafeTarget> {
+    self.resolved_with(&self.lookup, url).await
+  }
+
+  /// The URL checked against the addresses `lookup` answers for its name, where its caller sends the names of
+  /// these requests somewhere other than where the check's own resolver stands. No rule of the check moves:
+  /// every answer is read, and any one of them that is refused refuses the name, before a connection is made
+  /// to any of them (docs/web-access.md, 「The browser's network path」).
+  pub async fn resolved_with(&self, lookup: &Arc<dyn Lookup>, url: &Url) -> WebResult<SafeTarget> {
     let text = url.as_str();
 
     if url.scheme() != "http" && url.scheme() != "https" {
@@ -180,7 +177,7 @@ impl Check {
 
     let addresses = match host.parse::<IpAddr>() {
       Ok(literal) => vec![literal],
-      Err(_) => self.lookup.lookup(&host).await.map_err(|why| {
+      Err(_) => lookup.lookup(&host).await.map_err(|why| {
         WebError::new(format!("Could not resolve web host {host}: {why}"), Failure::Transport)
           .with_url(text)
       })?,

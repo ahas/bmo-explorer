@@ -387,7 +387,7 @@ async fn read(
   bounds: Bounds,
   vision: Option<Arc<dyn Vision>>,
 ) -> WebResult<BrowserDocument> {
-  let guard: UrlGuard = Arc::new(|_| Box::pin(async { Ok(None) }));
+  let guard: UrlGuard = Arc::new(|_| Box::pin(async { Ok(Passage::direct(None)) }));
   let browser = Browser::new(guard, Box::new(ScriptedStart(script.clone())));
 
   browser

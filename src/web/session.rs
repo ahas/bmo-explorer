@@ -197,9 +197,11 @@ impl WebSession {
     &self.parts.transport
   }
 
-  /// The check a browser request passes, answering with the address it passed at.
+  /// The check a browser request passes, answering with the address it passed at and the road out standing for
+  /// it. The road is the machine's operator's to set, and this reads his file within every request
+  /// (docs/web-access.md, 「The browser's network path」); no other read of the web layer is on it.
   pub fn guard(&self) -> UrlGuard {
-    self.parts.check.guard()
+    crate::web::browser::road::guard(&self.parts.check, crate::web::browser::road::Roads::on_this_machine())
   }
 
   async fn browser(&self) -> Arc<dyn BrowserFetcher> {

@@ -1,7 +1,8 @@
 //! The one road out for a browser the web layer starts (docs/web-access.md, 「The browser's network path」). The
 //! browser is told to send everything through this proxy, so it never resolves a name and connects on its own: the
-//! proxy asks the caller's check for the address a name may be reached at and connects to exactly that
-//! address, and a name the check refuses is never connected to at all.
+//! proxy asks the caller's check where the host may be reached and goes exactly there — to the address it passed
+//! over the machine's own road, or handed to the outbound road standing for that request — and a name the check
+//! refuses is never connected to at all.
 //!
 //! An https request passes as a tunnel, so TLS and the certificate check stay between the browser and the site.
 //! A plain http request is sent on a connection of its own, and the connection ends with its answer, so one
@@ -12,9 +13,10 @@
 
 use std::convert::Infallible;
 use std::future::Future;
-use std::net::IpAddr;
+use std::io;
 use std::pin::Pin;
 use std::sync::Arc;
+use std::task::{Context, Poll};
 
 use bytes::Bytes;
 use http::{HeaderValue, Method, Request, Response, StatusCode, Uri};
@@ -23,15 +25,69 @@ use http_body_util::{BodyExt, Empty};
 use hyper::body::Incoming;
 use hyper::service::service_fn;
 use hyper_util::rt::TokioIo;
+use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::{JoinHandle, JoinSet};
+use tokio_socks::tcp::Socks5Stream;
 
-/// The address to connect to for a URL, none to connect by the name itself (a trusted road that checks
-/// nothing), or a refusal.
+use super::Passage;
+
+/// One connection the proxy made: carried by the machine itself, or by an outbound road. Both stand at the same
+/// address, the one the check passed.
+pub enum Carried {
+  Direct(TcpStream),
+  Road(Socks5Stream<TcpStream>),
+}
+
+impl Carried {
+  /// A connection the machine carried to the checked address itself.
+  pub fn direct(stream: TcpStream) -> Self {
+    Self::Direct(stream)
+  }
+
+  /// A connection an outbound road carried to the checked address.
+  pub fn from_road(stream: Socks5Stream<TcpStream>) -> Self {
+    Self::Road(stream)
+  }
+}
+
+impl AsyncRead for Carried {
+  fn poll_read(self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
+    match self.get_mut() {
+      Carried::Direct(stream) => Pin::new(stream).poll_read(cx, buf),
+      Carried::Road(stream) => Pin::new(stream).poll_read(cx, buf),
+    }
+  }
+}
+
+impl AsyncWrite for Carried {
+  fn poll_write(self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &[u8]) -> Poll<io::Result<usize>> {
+    match self.get_mut() {
+      Carried::Direct(stream) => Pin::new(stream).poll_write(cx, buf),
+      Carried::Road(stream) => Pin::new(stream).poll_write(cx, buf),
+    }
+  }
+
+  fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+    match self.get_mut() {
+      Carried::Direct(stream) => Pin::new(stream).poll_flush(cx),
+      Carried::Road(stream) => Pin::new(stream).poll_flush(cx),
+    }
+  }
+
+  fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+    match self.get_mut() {
+      Carried::Direct(stream) => Pin::new(stream).poll_shutdown(cx),
+      Carried::Road(stream) => Pin::new(stream).poll_shutdown(cx),
+    }
+  }
+}
+
+/// Where one connection goes: the address and road the check answered with, or why it was refused.
 pub type Resolver =
-  Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<Option<IpAddr>, String>> + Send>> + Send + Sync>;
+  Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = Result<Passage, String>> + Send>> + Send + Sync>;
 
-/// The resolver a browser's guard gives the proxy: the address the guard passes, or its refusal's words.
+/// The resolver a browser's guard gives the proxy: where the guard sends the connection, or its refusal's words.
 pub fn resolver_of(guard: &super::UrlGuard) -> Resolver {
   let guard = guard.clone();
 
@@ -70,15 +126,30 @@ fn refusal(status: StatusCode) -> Response<Body> {
   answer
 }
 
-// The connection to a host and port, once the check has answered.
-async fn open(resolve: &Resolver, url: String, host: &str, port: u16) -> Result<TcpStream, String> {
-  let address = resolve(url).await?;
-  let connecting = match address {
-    Some(address) => TcpStream::connect((address, port)).await,
-    None => TcpStream::connect((host, port)).await,
-  };
+// Why a connection was not made, as the status the browser is answered with: this machine's own address policy
+// refused the address, or a road that stands for it did not carry the connection.
+enum Missed {
+  Refused,
+  Unmet,
+}
 
-  connecting.map_err(|why| why.to_string())
+// The connection to a host and port, once the check has answered. Never the name: what is handed on, by either
+// road, is the address the check passed.
+async fn open(resolve: &Resolver, url: String, host: &str, port: u16) -> Result<Carried, Missed> {
+  let Passage { address, road } = resolve(url).await.map_err(|_| Missed::Refused)?;
+
+  match (road, address) {
+    (Some(road), Some(address)) => road.connect(address, port).await.map_err(|_| Missed::Unmet),
+    // A trusted road that checked no address has no checked address to hand over, and goes out by the name as
+    // it always did. A road is never asked where to go: it is handed an address that passed the check.
+    (Some(_), None) | (None, None) => {
+      TcpStream::connect((host, port)).await.map(Carried::direct).map_err(|_| Missed::Unmet)
+    }
+    (None, Some(address)) => TcpStream::connect((address, port))
+      .await
+      .map(Carried::direct)
+      .map_err(|_| Missed::Unmet),
+  }
 }
 
 fn bare(host: &str) -> &str {
@@ -92,8 +163,10 @@ async fn serve(request: Request<Incoming>, resolve: Resolver) -> Result<Response
     };
     let host = bare(authority.host()).to_owned();
     let port = authority.port_u16().unwrap_or(443);
-    let Ok(upstream) = open(&resolve, format!("https://{authority}/"), &host, port).await else {
-      return Ok(refusal(StatusCode::FORBIDDEN));
+    let upstream = match open(&resolve, format!("https://{authority}/"), &host, port).await {
+      Ok(upstream) => upstream,
+      Err(Missed::Refused) => return Ok(refusal(StatusCode::FORBIDDEN)),
+      Err(Missed::Unmet) => return Ok(refusal(StatusCode::BAD_GATEWAY)),
     };
 
     tokio::spawn(async move {
@@ -118,8 +191,10 @@ async fn serve(request: Request<Incoming>, resolve: Resolver) -> Result<Response
   };
   let host = bare(authority.host()).to_owned();
   let port = authority.port_u16().unwrap_or(80);
-  let Ok(upstream) = open(&resolve, uri.to_string(), &host, port).await else {
-    return Ok(refusal(StatusCode::FORBIDDEN));
+  let upstream = match open(&resolve, uri.to_string(), &host, port).await {
+    Ok(upstream) => upstream,
+    Err(Missed::Refused) => return Ok(refusal(StatusCode::FORBIDDEN)),
+    Err(Missed::Unmet) => return Ok(refusal(StatusCode::BAD_GATEWAY)),
   };
   let Ok((mut sender, connection)) = hyper::client::conn::http1::handshake(TokioIo::new(upstream)).await
   else {
@@ -145,7 +220,7 @@ async fn serve(request: Request<Incoming>, resolve: Resolver) -> Result<Response
   }
 }
 
-/// A proxy on a free loopback port, every connection it makes checked by `resolve`.
+/// A proxy on a free loopback port, every connection it makes placed by `resolve`.
 pub async fn start(resolve: Resolver) -> std::io::Result<PinnedProxy> {
   let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
   let port = listener.local_addr()?.port();

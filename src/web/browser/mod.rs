@@ -20,6 +20,7 @@ pub mod places;
 pub mod profile;
 pub mod proxy;
 pub mod remote;
+pub mod road;
 pub mod track;
 
 use std::future::Future;
@@ -76,10 +77,31 @@ pub struct Link {
   pub url: String,
 }
 
-/// The check every request of the browser passes: the address the host may be connected at, none on a
-/// trusted road that checks nothing, or a refusal.
+/// What a request the guard let through is met with: the address it passed at, and the road out its
+/// connection is handed to. A refusal is answered with no `Passage` at all.
+#[derive(Clone, Debug)]
+pub struct Passage {
+  /// The address that passed the check; none on a trusted road that checks nothing.
+  pub address: Option<IpAddr>,
+  /// The outbound road standing for this request, where the machine's operator set one; none where the
+  /// connection goes out as the machine itself does.
+  pub road: Option<Arc<road::Road>>,
+}
+
+impl Passage {
+  /// A request that goes out the machine's own road.
+  pub fn direct(address: Option<IpAddr>) -> Self {
+    Self {
+      address,
+      road: None,
+    }
+  }
+}
+
+/// The check every request of the browser passes: where its host may be connected and by which road out, or a
+/// refusal.
 pub type UrlGuard =
-  Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = WebResult<Option<IpAddr>>> + Send>> + Send + Sync>;
+  Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = WebResult<Passage>> + Send>> + Send + Sync>;
 
 /// Whether the address a page stands at, with the document's title, is the page that was asked for, for a
 /// site whose own browser check runs its script and moves on to the page by itself.
