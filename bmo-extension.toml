@@ -1,0 +1,17 @@
+# What Explorer is in the store: a built-in extension this service declares of itself at every deployment
+# (bmo-pocket's docs/catalogue.md, 「Built-in extensions」). A person switches it off rather than uninstalling
+# it, and its contributions name what it contributes rather than files, since nothing of a built-in travels
+# in a bundle.
+
+name = "explorer"
+display_name = "Explorer"
+publisher = "bmo"
+description = "Searches the web, reads the pages and pictures a search returns, previews a link and runs a deep dive, and cites only the pages it read."
+icon_name = "i-material-symbols-travel-explore-outline"
+categories = ["app"]
+repository = "https://github.com/ahas/bmo-explorer"
+
+[contributes]
+apps = ["explorer"]
+tools = ["explorer", "research", "web_search", "web_fetch", "web_captcha"]
+memory_packs = ["explorer.when"]
