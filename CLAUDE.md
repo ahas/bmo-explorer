@@ -19,8 +19,8 @@ for a research branch (`docs/api.md`, 「What this repository calls」).
 
 ## Rules
 
-- **`docs/` is canonical.** Read the document covering a change before changing code. A change that would make
-  it wrong or incomplete repairs it first, stating what is true now, and the code is then written to match.
+- **A document is optional.** Where one is written, it states concise structural facts and goals only, as
+  "feature A works through B"; an existing one that says far more may be cut down to that.
 - **No dependency from another repository but the base libraries** `bmo-chat`, `bmo-chat-client`, `bmo-ui` and
   `bmo-markup`: no `bmo-*` crate or package of another unit, no path outside the repository, no git source.
   Another unit is reached over the API `docs/api.md` states. The testbed's `dependencies` check fails on any of these.
@@ -41,7 +41,6 @@ for a research branch (`docs/api.md`, 「What this repository calls」).
   under `tests/` a module of it and an area's own modules in the folder of its name; one file's tests run as
   `bmo-testbed cargo test --test main <module>::`.
 - **No directory named after its parent** (no `x/x`), and **only the Cargo manifest at the root.**
-- **Documents state what is true now:** no change history, no quoted source and no file-and-line pins.
 - **A general format is read by a maintained library,** never by a parser written here; a reading no library
   gives says why beside its code.
 
