@@ -390,9 +390,9 @@
 - **A few browsers on the machine at once.** A browser takes one of the machine's browser places before
   it starts and gives it back as it ends; there are three, and `BMO_CHROME_PLACES` sets another number (one
   that is not a whole number above 0 fails the start, naming it). A place is a lock in the temporary
-  directory, let go with the process holding it however that process ends. A start that finds every place taken waits for one to be given back, however long that takes, and
-  is never turned away for having waited; a place whose lock file cannot be opened at all fails the start
-  as unavailable.
+  directory, let go with the process holding it however that process ends. A start that finds every place
+  taken waits for one to be given back, however long that takes, and is never turned away for having
+  waited; a place whose lock file cannot be opened at all fails the start as unavailable.
 - **A start waits for what it started.** Its private display is waited for until the display names its
   number or ends, Chrome until its DevTools endpoint answers or Chrome exits, and Firefox until it
   announces its WebDriver BiDi endpoint or ends. A Firefox that ends first fails the start with the last
