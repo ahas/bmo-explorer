@@ -154,7 +154,7 @@ async fn a_refusal_the_remedy_clears_is_written_down_and_kept() {
   let recipe = store.recipe("naver news").await.unwrap().unwrap();
 
   assert_eq!(
-    (recipe.identity.as_str(), recipe.route, recipe.cause.as_deref()),
+    (recipe.identity.name, recipe.route, recipe.cause.as_deref()),
     ("windows", RecipeRoute::Direct, Some("client-shape"))
   );
   assert!(recipe.evidence.unwrap().contains("접속이 일시적으로 제한"));
@@ -234,7 +234,7 @@ async fn a_refusal_the_remedy_does_not_clear_rests_the_engine_and_the_next_block
 
   let recipe = store.recipe("naver news").await.unwrap().unwrap();
 
-  assert_eq!((recipe.route, recipe.identity.as_str()), (RecipeRoute::Browser, "windows"));
+  assert_eq!((recipe.route, recipe.identity.name), (RecipeRoute::Browser, "windows"));
 }
 
 // Carried from packages/web/web.test.ts: a rate refusal slows the engine, waits out Retry-After, and retries once
@@ -471,9 +471,9 @@ async fn an_off_query_engines_results_are_kept_out_and_named() {
 fn the_korean_native_engines_are_asked_first_only_for_a_korean_query() {
   let native = |name: &str| name == "naver";
 
-  assert_eq!(asking_order(&["naver", "duckduckgo"], native, "ko-KR"), ["naver", "duckduckgo"]);
-  assert_eq!(asking_order(&["naver", "duckduckgo"], native, "en"), ["duckduckgo", "naver"]);
-  assert_eq!(asking_order(&["duckduckgo", "naver"], native, "ko"), ["naver", "duckduckgo"]);
+  assert_eq!(asking_order(&["naver", "duckduckgo"], native, Some("ko-KR")), ["naver", "duckduckgo"]);
+  assert_eq!(asking_order(&["naver", "duckduckgo"], native, Some("en")), ["duckduckgo", "naver"]);
+  assert_eq!(asking_order(&["duckduckgo", "naver"], native, Some("ko")), ["naver", "duckduckgo"]);
 }
 
 // Carried from packages/web/web.test.ts: alternates answering engines so one engine's page cannot fill the count
@@ -587,10 +587,18 @@ fn bing_news_feed_with_the_articles_own_address() {
   );
 }
 
+#[test]
+fn an_api_answer_that_is_not_json_is_a_failure_and_never_an_empty_list() {
+  let refused = parse_openverse("<html>").unwrap_err();
+
+  assert!(refused.contains("JSON"), "{refused}");
+  assert!(parse_unsplash_images("<html>").is_err());
+}
+
 // Carried from packages/web/search-engines.test.ts: the image APIs name the page and carry the picture
 #[test]
 fn the_image_apis_name_the_page_and_carry_the_picture() {
-  let openverse = parse_openverse(&engines_fixture("openverse.json"));
+  let openverse = parse_openverse(&engines_fixture("openverse.json")).unwrap();
 
   assert_eq!(
     (openverse[0].title.as_str(), openverse[0].url.as_str()),
@@ -598,14 +606,14 @@ fn the_image_apis_name_the_page_and_carry_the_picture() {
   );
   assert!(openverse[0].snippet.contains("image: https://live.staticflickr.com/"));
 
-  let commons = parse_wikimedia_commons(&engines_fixture("wikimedia-commons.json"));
+  let commons = parse_wikimedia_commons(&engines_fixture("wikimedia-commons.json")).unwrap();
 
   assert_eq!(commons.len(), 2);
   assert!(commons[0].url.starts_with("https://commons.wikimedia.org/wiki/File:"));
   assert!(!commons[0].title.starts_with("File:"));
   assert!(commons[0].snippet.contains("image: https://upload.wikimedia.org/"));
 
-  let photos = parse_unsplash(&engines_fixture("unsplash.json"));
+  let photos = parse_unsplash(&engines_fixture("unsplash.json")).unwrap();
 
   assert_eq!(photos[0].title, "대한민국 서울의 밤 도심 풍경");
   assert!(photos[0].url.starts_with("https://unsplash.com/"));
@@ -615,7 +623,7 @@ fn the_image_apis_name_the_page_and_carry_the_picture() {
 // licence is never filled in from what the page looks like.
 #[test]
 fn the_image_engines_answer_pictures_as_their_own_fields() {
-  let openverse = parse_openverse_images(&engines_fixture("openverse.json"));
+  let openverse = parse_openverse_images(&engines_fixture("openverse.json")).unwrap();
 
   assert_eq!(openverse[0].url, "https://live.staticflickr.com/2786/4483195426_14127881f7.jpg");
   assert_eq!(
@@ -632,7 +640,7 @@ fn the_image_engines_answer_pictures_as_their_own_fields() {
   assert!(licence.attribution.as_deref().unwrap().contains("davidyuweb"));
   assert_eq!(openverse[1].media_type.as_deref(), Some("image/jpeg"));
 
-  let commons = parse_wikimedia_commons_images(&engines_fixture("wikimedia-commons.json"));
+  let commons = parse_wikimedia_commons_images(&engines_fixture("wikimedia-commons.json")).unwrap();
 
   assert_eq!(
     commons[0].url,
@@ -646,7 +654,7 @@ fn the_image_engines_answer_pictures_as_their_own_fields() {
   assert_eq!(commons[0].licence.as_ref().unwrap().id, "CC0");
   assert_eq!(commons[1].licence.as_ref().unwrap().id, "CC-BY-SA-4.0");
 
-  let photos = parse_unsplash_images(&engines_fixture("unsplash.json"));
+  let photos = parse_unsplash_images(&engines_fixture("unsplash.json")).unwrap();
 
   assert!(photos[0].url.contains("premium_photo-1661936414165"));
   assert_eq!(photos[0].creator.as_deref(), Some("Sample photographer"));
@@ -727,7 +735,7 @@ async fn an_image_search_mixes_one_picture_from_each_engine_in_turn() {
 // Carried from packages/web/search-engines.test.ts: GitHub's repositories and Stack Overflow's questions
 #[test]
 fn githubs_repositories_and_stack_overflows_questions() {
-  let repositories = parse_github_repositories(&engines_fixture("github.json"));
+  let repositories = parse_github_repositories(&engines_fixture("github.json")).unwrap();
 
   assert_eq!(
     (repositories[0].title.as_str(), repositories[0].url.as_str()),
@@ -735,7 +743,7 @@ fn githubs_repositories_and_stack_overflows_questions() {
   );
   assert!(repositories[0].snippet.contains("★ 734"));
   assert_eq!(
-    parse_stack_exchange(&engines_fixture("stackexchange.json"))[0],
+    parse_stack_exchange(&engines_fixture("stackexchange.json")).unwrap()[0],
     EngineHit {
       title: "Is it safe to delete sqlite's WAL file?".into(),
       url: "https://stackoverflow.com/questions/20969996/is-it-safe-to-delete-sqlites-wal-file".into(),
@@ -744,16 +752,14 @@ fn githubs_repositories_and_stack_overflows_questions() {
   );
 }
 
-// Carried from packages/web/search-engines.test.ts: an answer that is not the engine's shape reads as no results rather than failing
+// Carried from packages/web/search-engines.test.ts: an answer that is not the engine's shape gives no hits; an
+// API engine says it did not read, a page engine finds none
 #[test]
-fn an_answer_not_of_the_engines_shape_reads_as_no_results() {
+fn an_answer_not_of_the_engines_shape_gives_no_hits() {
   for engine in ENGINES {
-    assert!(engine.parse("").is_empty(), "{}", engine.name());
-    assert!(
-      engine.parse("<html><body><p>nothing here</p></body></html>").is_empty(),
-      "{}",
-      engine.name()
-    );
+    for answer in ["", "<html><body><p>nothing here</p></body></html>"] {
+      assert!(engine.parse(answer).map_or(true, |hits| hits.is_empty()), "{}", engine.name());
+    }
   }
 }
 
@@ -763,7 +769,7 @@ fn each_engine_asks_a_public_address_that_carries_the_query() {
   for engine in ENGINES {
     let asked = url::Url::parse(&engine.request(&EngineQuery {
       query: "클린 코드",
-      language: "ko-KR",
+      language: Some("ko-KR"),
       count: 10,
     }))
     .unwrap();
@@ -784,8 +790,8 @@ impl Engine for Plain {
     "https://search.example/".into()
   }
 
-  fn parse(&self, _: &str) -> Vec<EngineHit> {
-    Vec::new()
+  fn parse(&self, _: &str) -> Result<Vec<EngineHit>, String> {
+    Ok(Vec::new())
   }
 }
 
@@ -800,8 +806,8 @@ impl Engine for Full {
     "https://search.example/".into()
   }
 
-  fn parse(&self, _: &str) -> Vec<EngineHit> {
-    Vec::new()
+  fn parse(&self, _: &str) -> Result<Vec<EngineHit>, String> {
+    Ok(Vec::new())
   }
 
   fn warm_up(&self) -> Option<&'static str> {
@@ -942,12 +948,7 @@ fn the_client_shape_remedies_are_taken_in_turn_never_repeating_one() {
   assert_eq!(remedy_for(Cause::ClientShape, &recipe, &Full, true), Some(Remedy::Reidentify));
   recipe = with_remedy(&recipe, Remedy::Reidentify, &shape, 2_000, 1);
   assert_eq!(
-    (
-      recipe.identity.as_str(),
-      recipe.cause.as_deref(),
-      recipe.evidence.as_deref(),
-      recipe.set_at
-    ),
+    (recipe.identity.name, recipe.cause.as_deref(), recipe.evidence.as_deref(), recipe.set_at),
     ("windows", Some("client-shape"), Some("HTTP 403"), 1)
   );
   assert_eq!(remedy_for(Cause::ClientShape, &recipe, &Full, true), Some(Remedy::Alternate));

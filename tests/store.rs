@@ -2,6 +2,7 @@
 //! it — a host's pacing slots, an engine's health, its recipe and its cookie jar.
 
 use bmo_explorer::store;
+use bmo_explorer::web::identity::IDENTITIES;
 use bmo_explorer::web::jar::StoredCookie;
 use bmo_explorer::web::pacing::{
   ENGINE_COOKIE_LIFETIME_MS, EngineHealth, EngineState, Pacing, Recipe, Route, StorePacing,
@@ -91,7 +92,7 @@ async fn the_web_store_keeps_its_pacing_health_recipes_and_cookies() {
 
   let recipe = Recipe {
     engine: "naver".into(),
-    identity: "chrome-windows".into(),
+    identity: IDENTITIES[1],
     interval_ms: 4_000,
     route: Route::Browser,
     warm_up: true,
@@ -123,6 +124,29 @@ async fn the_web_store_keeps_its_pacing_health_recipes_and_cookies() {
   assert_eq!((jar[0].value.as_str(), jar[0].host.as_str()), ("new", "search.example"));
   assert_eq!(jar[0].expires_at, Some(ENGINE_COOKIE_LIFETIME_MS));
   assert!(store.cookies("naver", ENGINE_COOKIE_LIFETIME_MS).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_stored_recipe_naming_an_identity_this_code_does_not_know_does_not_read() {
+  let root = tempfile::tempdir().unwrap();
+  let place = store::place(root.path());
+  let store = StorePacing::new(place.clone());
+
+  store.reserve("page:a", 1_000, 0).await.unwrap();
+
+  let mut connection = store::open(&place).await.unwrap();
+
+  sqlx::query(
+    "INSERT INTO web_engine_recipe (engine, identity, interval_ms, route, warm_up, set_at) \
+     VALUES ('naver', 'chrome-windows', 0, 'direct', 0, 0)",
+  )
+  .execute(&mut connection)
+  .await
+  .unwrap();
+
+  let refused = store.recipe("naver").await.unwrap_err();
+
+  assert!(refused.contains("chrome-windows"), "{refused}");
 }
 
 #[tokio::test]

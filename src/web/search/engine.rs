@@ -71,8 +71,8 @@ pub enum Found {
 
 pub struct EngineQuery<'a> {
   pub query: &'a str,
-  /// `ko-KR`, `en` and the like: what the query is written in.
-  pub language: &'a str,
+  /// `ko-KR`, `en` and the like: what the query is written in; none where that is not known, which asks in any.
+  pub language: Option<&'a str>,
   pub count: usize,
 }
 
@@ -145,15 +145,15 @@ pub trait Engine: Send + Sync {
   fn name(&self) -> &'static str;
   /// The address the query is asked at.
   fn request(&self, query: &EngineQuery<'_>) -> String;
-  /// The engine's answer read into results, in the engine's own order.
-  fn parse(&self, body: &str) -> Vec<EngineHit>;
+  /// The engine's answer read into results, in the engine's own order, or why the answer does not read.
+  fn parse(&self, body: &str) -> Result<Vec<EngineHit>, String>;
   /// Whether this engine answers pictures with their fields under `parse_images`.
   fn image_source(&self) -> bool {
     false
   }
-  /// The engine's answer read into pictures, each field the source's own statement; none where this engine
-  /// is no image source.
-  fn parse_images(&self, _body: &str) -> Option<Vec<EngineImage>> {
+  /// The engine's answer read into pictures, each field the source's own statement, or why the answer does
+  /// not read; none where this engine is no image source.
+  fn parse_images(&self, _body: &str) -> Option<Result<Vec<EngineImage>, String>> {
     None
   }
   /// The engine's own block pages, beyond what every engine's answer is read for.
@@ -323,7 +323,7 @@ pub fn diagnose(engine: &dyn Engine, answer: &EngineAnswer) -> Option<Diagnosis>
 
   if html_page
     && (page.disposition == Disposition::EmptyShell || (status < 400 && SCRIPT_WORDS.is_match(&text)))
-    && engine.parse(&answer.body).is_empty()
+    && engine.parse(&answer.body).map_or(true, |hits| hits.is_empty())
   {
     return Some(Diagnosis {
       cause: Cause::ScriptCheck,
@@ -342,7 +342,7 @@ pub fn diagnose(engine: &dyn Engine, answer: &EngineAnswer) -> Option<Diagnosis>
 pub fn fresh_recipe(engine: &dyn Engine, now: u64) -> Recipe {
   Recipe {
     engine: engine.name().to_owned(),
-    identity: identity::DEFAULT.name.to_owned(),
+    identity: identity::DEFAULT,
     interval_ms: 0,
     route: Route::Direct,
     warm_up: false,
@@ -371,7 +371,7 @@ pub fn remedy_for(cause: Cause, recipe: &Recipe, engine: &dyn Engine, can_render
     }
     Cause::ScriptCheck => alternate.or(browser),
     Cause::ClientShape => {
-      if recipe.identity == identity::DEFAULT.name && recipe.route == Route::Direct {
+      if recipe.identity == identity::DEFAULT && recipe.route == Route::Direct {
         Some(Remedy::Reidentify)
       } else {
         alternate.or(browser)
@@ -401,9 +401,7 @@ pub fn with_remedy(
         MAX_ENGINE_INTERVAL_MS.min((2 * recipe.interval_ms.max(profile_interval_ms)).max(1_000));
     }
     Remedy::Warm => next.warm_up = true,
-    Remedy::Reidentify => {
-      next.identity = identity::next(identity::named(Some(&recipe.identity))).name.to_owned()
-    }
+    Remedy::Reidentify => next.identity = identity::next(recipe.identity),
     Remedy::Alternate => next.route = Route::Alternate,
     Remedy::Browser => next.route = Route::Browser,
   }
@@ -490,7 +488,19 @@ pub async fn ask_engine(
   let elapsed = || clock.now().saturating_sub(started);
   let attempt = async |held: &Recipe| -> WebResult<EngineAnswer> {
     let asked = match held.route {
-      Route::Alternate => engine.alternate().map_or_else(|| engine.request(query), |build| build(query)),
+      Route::Alternate => {
+        let Some(build) = engine.alternate() else {
+          return Err(WebError::new(
+            format!(
+              "The recipe of {} asks for its alternate endpoint, and the engine declares none",
+              engine.name()
+            ),
+            Failure::Transport,
+          ));
+        };
+
+        build(query)
+      }
       _ => engine.request(query),
     };
 
@@ -515,7 +525,7 @@ pub async fn ask_engine(
 
     let mut direct = Direct::new(store, &jar, roads.check, roads.transport);
 
-    direct.presentation = Presentation::Browser(identity::named(Some(&held.identity)));
+    direct.presentation = Presentation::Browser(held.identity);
     direct.byte_cap = ENGINE_BYTE_CAP;
 
     if held.warm_up
@@ -552,8 +562,20 @@ pub async fn ask_engine(
     }
 
     let found = match asked {
-      Asked::Text => Found::Text(engine.parse(&answer.body)),
-      Asked::Images => Found::Images(engine.parse_images(&answer.body).unwrap_or_default()),
+      Asked::Text => engine.parse(&answer.body).map(Found::Text),
+      Asked::Images => engine
+        .parse_images(&answer.body)
+        .unwrap_or_else(|| Err(format!("{} answers no pictures", engine.name())))
+        .map(Found::Images),
+    };
+    let found = match found {
+      Ok(found) => found,
+      Err(why) => {
+        return Read::Done(Outcome::Failed {
+          reason: why,
+          elapsed_ms: elapsed(),
+        });
+      }
     };
 
     Read::Done(Outcome::Answered {

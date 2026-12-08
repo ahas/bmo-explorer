@@ -53,7 +53,10 @@ impl Decoder {
 
       let settings = settings.assume_init_mut();
 
-      settings.n_threads = std::thread::available_parallelism().map_or(4, |count| count.get()).min(16) as _;
+      // Where the machine cannot say how many threads it runs, dav1d's own default stands: 0, as many as it has.
+      if let Ok(count) = std::thread::available_parallelism() {
+        settings.n_threads = count.get().min(16) as _;
+      }
       // A still picture has nothing to pipeline, and its grain is part of what it shows.
       settings.max_frame_delay = 1;
       settings.apply_grain = 1;

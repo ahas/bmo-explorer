@@ -688,7 +688,7 @@ pub async fn engine_standing(store: &dyn Pacing) -> Result<SearchEnginesOutput, 
     .iter()
     .map(|line| Cooldown {
       reason: line.reason.clone(),
-      rest_ms: ROSTER.rests.named(&line.rest).unwrap_or(0),
+      rest_ms: ROSTER.rests.of(line.rest),
     })
     .collect();
 

@@ -169,20 +169,26 @@ fn off_topic_terms(query: &str, haystacks: &[String]) -> Option<String> {
   })
 }
 
-fn search_language(query: &str, asked: Option<&str>) -> String {
+// The language a query is asked in: the one the search names, Korean where it names none and the query is
+// written in Hangul, and none — any language — otherwise.
+fn search_language(query: &str, asked: Option<&str>) -> Option<String> {
   match asked {
-    Some(asked) if !asked.trim().is_empty() => asked.to_owned(),
+    Some(asked) if !asked.trim().is_empty() => Some(asked.to_owned()),
     _ if query.chars().any(|c| matches!(c, '가'..='힣' | 'ㄱ'..='ㅎ' | 'ㅏ'..='ㅣ')) => {
-      "ko-KR".into()
+      Some("ko-KR".into())
     }
-    _ => "en".into(),
+    _ => None,
   }
 }
 
 /// Korean-native engines are asked first for a Korean query and last for any other, so the engine best
 /// placed to answer spends the search's time first.
-pub fn asking_order<T: Copy>(engines: &[T], korean_native: impl Fn(T) -> bool, language: &str) -> Vec<T> {
-  let korean = language.to_lowercase().starts_with("ko");
+pub fn asking_order<T: Copy>(
+  engines: &[T],
+  korean_native: impl Fn(T) -> bool,
+  language: Option<&str>,
+) -> Vec<T> {
+  let korean = language.is_some_and(|language| language.to_lowercase().starts_with("ko"));
   let native: Vec<T> = engines.iter().copied().filter(|one| korean_native(*one)).collect();
   let rest: Vec<T> = engines.iter().copied().filter(|one| !korean_native(*one)).collect();
 
@@ -344,7 +350,8 @@ async fn ask_all(
       result_count,
     };
 
-  for engine in asking_order(&roster, |one| engine::declared(one.name()).korean_native, &language) {
+  for engine in asking_order(&roster, |one| engine::declared(one.name()).korean_native, language.as_deref())
+  {
     let name = engine.name();
     let prior = roads
       .store
@@ -367,7 +374,7 @@ async fn ask_all(
 
     let query = EngineQuery {
       query: search.query,
-      language: &language,
+      language: language.as_deref(),
       count: MAX_SEARCH_COUNT,
     };
 

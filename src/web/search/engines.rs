@@ -80,8 +80,8 @@ impl Engine for Naver {
     )
   }
 
-  fn parse(&self, body: &str) -> Vec<EngineHit> {
-    if self.news { parse_naver_news(body) } else { parse_naver_web(body) }
+  fn parse(&self, body: &str) -> Result<Vec<EngineHit>, String> {
+    Ok(if self.news { parse_naver_news(body) } else { parse_naver_web(body) })
   }
 
   // Naver's 접속 제한 page lists every cause it might have, whichever one it met. Measured from this machine
@@ -97,7 +97,7 @@ impl Engine for Naver {
 
     let check = NAVER_CHECK.iter().find(|words| answer.body.contains(*words))?;
 
-    if answer.status >= 300 || !self.parse(&answer.body).is_empty() {
+    if answer.status >= 300 || self.parse(&answer.body).is_ok_and(|hits| !hits.is_empty()) {
       return None;
     }
 
@@ -167,8 +167,8 @@ impl Engine for Daum {
     with_query(DAUM_SEARCH, &[("w", if self.news { "news" } else { "tot" }), ("q", query.query)])
   }
 
-  fn parse(&self, body: &str) -> Vec<EngineHit> {
-    if self.news { parse_daum_news(body) } else { parse_daum_web(body) }
+  fn parse(&self, body: &str) -> Result<Vec<EngineHit>, String> {
+    Ok(if self.news { parse_daum_news(body) } else { parse_daum_web(body) })
   }
 
   fn warm_up(&self) -> Option<&'static str> {
@@ -225,8 +225,8 @@ impl Engine for DuckDuckGo {
     with_query(DUCKDUCKGO_LITE, &[("q", query.query)])
   }
 
-  fn parse(&self, body: &str) -> Vec<EngineHit> {
-    parse_duckduckgo_lite(body)
+  fn parse(&self, body: &str) -> Result<Vec<EngineHit>, String> {
+    Ok(parse_duckduckgo_lite(body))
   }
 
   // DuckDuckGo's refusal of an automated-looking client: a page of no results that asks the reader to prove
@@ -276,8 +276,8 @@ impl Engine for ZapMeta {
     with_query(ZAPMETA_SEARCH, &[("q", query.query)])
   }
 
-  fn parse(&self, body: &str) -> Vec<EngineHit> {
-    parse_zapmeta(body)
+  fn parse(&self, body: &str) -> Result<Vec<EngineHit>, String> {
+    Ok(parse_zapmeta(body))
   }
 }
 
@@ -311,7 +311,11 @@ impl Engine for Yandex {
   }
 
   fn request(&self, query: &EngineQuery<'_>) -> String {
-    let language = query.language.split('-').next().unwrap_or("").to_lowercase();
+    let language = query
+      .language
+      .and_then(|language| language.split('-').next())
+      .unwrap_or("")
+      .to_lowercase();
     let mut pairs = vec![
       ("tmpl_version", "releases"),
       ("text", query.query),
@@ -328,8 +332,8 @@ impl Engine for Yandex {
     with_query(YANDEX_SITE, &pairs)
   }
 
-  fn parse(&self, body: &str) -> Vec<EngineHit> {
-    parse_yandex_site(body)
+  fn parse(&self, body: &str) -> Result<Vec<EngineHit>, String> {
+    Ok(parse_yandex_site(body))
   }
 
   // Yandex's CAPTCHA is a page of its own that the request is sent to.
@@ -431,22 +435,23 @@ impl Engine for BingNews {
   fn request(&self, query: &EngineQuery<'_>) -> String {
     let mut pairs = vec![("q", query.query), ("format", "rss")];
 
-    if query.language.to_lowercase().starts_with("ko") {
+    if query.language.is_some_and(|language| language.to_lowercase().starts_with("ko")) {
       pairs.push(("setlang", "ko"));
     }
 
     with_query(BING_FEED, &pairs)
   }
 
-  fn parse(&self, body: &str) -> Vec<EngineHit> {
-    parse_bing_news_rss(body)
+  fn parse(&self, body: &str) -> Result<Vec<EngineHit>, String> {
+    Ok(parse_bing_news_rss(body))
   }
 }
 
 // ── The image APIs ──
 
-fn json(body: &str) -> serde_json::Value {
-  serde_json::from_str(body).unwrap_or(serde_json::Value::Null)
+// An API's answer as JSON, or why it is none: such an answer is a failure, never an empty list.
+fn json(body: &str) -> Result<serde_json::Value, String> {
+  serde_json::from_str(body).map_err(|why| format!("the answer does not read as JSON: {why}"))
 }
 
 fn joined(parts: &[String], by: &str) -> String {
@@ -462,8 +467,11 @@ fn web_where(value: &serde_json::Value) -> Option<String> {
 /// address rides in its snippet.
 pub struct Openverse;
 
-pub fn parse_openverse(body: &str) -> Vec<EngineHit> {
-  let payload = json(body);
+pub fn parse_openverse(body: &str) -> Result<Vec<EngineHit>, String> {
+  json(body).map(|payload| openverse_hits(&payload))
+}
+
+fn openverse_hits(payload: &serde_json::Value) -> Vec<EngineHit> {
   let Some(results) = payload["results"].as_array() else {
     return Vec::new();
   };
@@ -536,8 +544,11 @@ fn openverse_media_type(result: &serde_json::Value) -> Option<String> {
   Some(mime.to_owned())
 }
 
-pub fn parse_openverse_images(body: &str) -> Vec<EngineImage> {
-  let payload = json(body);
+pub fn parse_openverse_images(body: &str) -> Result<Vec<EngineImage>, String> {
+  json(body).map(|payload| openverse_images(&payload))
+}
+
+fn openverse_images(payload: &serde_json::Value) -> Vec<EngineImage> {
   let Some(results) = payload["results"].as_array() else {
     return Vec::new();
   };
@@ -570,7 +581,7 @@ impl Engine for Openverse {
     true
   }
 
-  fn parse_images(&self, body: &str) -> Option<Vec<EngineImage>> {
+  fn parse_images(&self, body: &str) -> Option<Result<Vec<EngineImage>, String>> {
     Some(parse_openverse_images(body))
   }
 
@@ -582,7 +593,7 @@ impl Engine for Openverse {
     )
   }
 
-  fn parse(&self, body: &str) -> Vec<EngineHit> {
+  fn parse(&self, body: &str) -> Result<Vec<EngineHit>, String> {
     parse_openverse(body)
   }
 }
@@ -590,8 +601,11 @@ impl Engine for Openverse {
 /// Wikimedia Commons through the MediaWiki query API, searching file pages for pictures and drawings.
 pub struct WikimediaCommons;
 
-pub fn parse_wikimedia_commons(body: &str) -> Vec<EngineHit> {
-  let payload = json(body);
+pub fn parse_wikimedia_commons(body: &str) -> Result<Vec<EngineHit>, String> {
+  json(body).map(|payload| wikimedia_commons_hits(&payload))
+}
+
+fn wikimedia_commons_hits(payload: &serde_json::Value) -> Vec<EngineHit> {
   let Some(pages) = payload["query"]["pages"].as_object() else {
     return Vec::new();
   };
@@ -665,8 +679,11 @@ fn commons_licence_id(short: &str, template: &str) -> String {
   }
 }
 
-pub fn parse_wikimedia_commons_images(body: &str) -> Vec<EngineImage> {
-  let payload = json(body);
+pub fn parse_wikimedia_commons_images(body: &str) -> Result<Vec<EngineImage>, String> {
+  json(body).map(|payload| wikimedia_commons_images(&payload))
+}
+
+fn wikimedia_commons_images(payload: &serde_json::Value) -> Vec<EngineImage> {
   let Some(pages) = payload["query"]["pages"].as_object() else {
     return Vec::new();
   };
@@ -709,32 +726,37 @@ impl Engine for WikimediaCommons {
     true
   }
 
-  fn parse_images(&self, body: &str) -> Option<Vec<EngineImage>> {
+  fn parse_images(&self, body: &str) -> Option<Result<Vec<EngineImage>, String>> {
     Some(parse_wikimedia_commons_images(body))
   }
 
   fn request(&self, query: &EngineQuery<'_>) -> String {
-    let language = query.language.split('-').next().filter(|language| !language.is_empty()).unwrap_or("en");
     let search = format!("filetype:bitmap|drawing {}", query.query);
+    let mut pairs = vec![("format", "json")];
 
-    with_query(
-      "https://commons.wikimedia.org/w/api.php",
-      &[
-        ("format", "json"),
-        ("uselang", language),
-        ("action", "query"),
-        ("prop", "info|imageinfo"),
-        ("generator", "search"),
-        ("gsrnamespace", "6"),
-        ("gsrprop", "snippet"),
-        ("gsrlimit", "10"),
-        ("gsrsearch", &search),
-        ("iiprop", "url|size|mime|extmetadata"),
-      ],
-    )
+    // A query in no known language is answered in the API's own default language.
+    if let Some(language) = query
+      .language
+      .and_then(|language| language.split('-').next())
+      .filter(|language| !language.is_empty())
+    {
+      pairs.push(("uselang", language));
+    }
+    pairs.extend([
+      ("action", "query"),
+      ("prop", "info|imageinfo"),
+      ("generator", "search"),
+      ("gsrnamespace", "6"),
+      ("gsrprop", "snippet"),
+      ("gsrlimit", "10"),
+      ("gsrsearch", &search),
+      ("iiprop", "url|size|mime|extmetadata"),
+    ]);
+
+    with_query("https://commons.wikimedia.org/w/api.php", &pairs)
   }
 
-  fn parse(&self, body: &str) -> Vec<EngineHit> {
+  fn parse(&self, body: &str) -> Result<Vec<EngineHit>, String> {
     parse_wikimedia_commons(body)
   }
 }
@@ -742,8 +764,11 @@ impl Engine for WikimediaCommons {
 /// Unsplash's own public search, the one its site pages call, which needs no key.
 pub struct Unsplash;
 
-pub fn parse_unsplash(body: &str) -> Vec<EngineHit> {
-  let payload = json(body);
+pub fn parse_unsplash(body: &str) -> Result<Vec<EngineHit>, String> {
+  json(body).map(|payload| unsplash_hits(&payload))
+}
+
+fn unsplash_hits(payload: &serde_json::Value) -> Vec<EngineHit> {
   let Some(results) = payload["results"].as_array() else {
     return Vec::new();
   };
@@ -781,8 +806,11 @@ pub fn parse_unsplash(body: &str) -> Vec<EngineHit> {
   )
 }
 
-pub fn parse_unsplash_images(body: &str) -> Vec<EngineImage> {
-  let payload = json(body);
+pub fn parse_unsplash_images(body: &str) -> Result<Vec<EngineImage>, String> {
+  json(body).map(|payload| unsplash_images(&payload))
+}
+
+fn unsplash_images(payload: &serde_json::Value) -> Vec<EngineImage> {
   let Some(results) = payload["results"].as_array() else {
     return Vec::new();
   };
@@ -833,7 +861,7 @@ impl Engine for Unsplash {
     true
   }
 
-  fn parse_images(&self, body: &str) -> Option<Vec<EngineImage>> {
+  fn parse_images(&self, body: &str) -> Option<Result<Vec<EngineImage>, String>> {
     Some(parse_unsplash_images(body))
   }
 
@@ -844,7 +872,7 @@ impl Engine for Unsplash {
     )
   }
 
-  fn parse(&self, body: &str) -> Vec<EngineHit> {
+  fn parse(&self, body: &str) -> Result<Vec<EngineHit>, String> {
     parse_unsplash(body)
   }
 }
@@ -854,8 +882,11 @@ impl Engine for Unsplash {
 /// GitHub's repository search API, ranked by stars.
 pub struct GitHub;
 
-pub fn parse_github_repositories(body: &str) -> Vec<EngineHit> {
-  let payload = json(body);
+pub fn parse_github_repositories(body: &str) -> Result<Vec<EngineHit>, String> {
+  json(body).map(|payload| github_repository_hits(&payload))
+}
+
+fn github_repository_hits(payload: &serde_json::Value) -> Vec<EngineHit> {
   let Some(items) = payload["items"].as_array() else {
     return Vec::new();
   };
@@ -895,7 +926,7 @@ impl Engine for GitHub {
     )
   }
 
-  fn parse(&self, body: &str) -> Vec<EngineHit> {
+  fn parse(&self, body: &str) -> Result<Vec<EngineHit>, String> {
     parse_github_repositories(body)
   }
 }
@@ -903,8 +934,11 @@ impl Engine for GitHub {
 /// Stack Overflow through the Stack Exchange API, ranked by relevance.
 pub struct StackOverflow;
 
-pub fn parse_stack_exchange(body: &str) -> Vec<EngineHit> {
-  let payload = json(body);
+pub fn parse_stack_exchange(body: &str) -> Result<Vec<EngineHit>, String> {
+  json(body).map(|payload| stack_exchange_hits(&payload))
+}
+
+fn stack_exchange_hits(payload: &serde_json::Value) -> Vec<EngineHit> {
   let Some(items) = payload["items"].as_array() else {
     return Vec::new();
   };
@@ -961,7 +995,7 @@ impl Engine for StackOverflow {
     )
   }
 
-  fn parse(&self, body: &str) -> Vec<EngineHit> {
+  fn parse(&self, body: &str) -> Result<Vec<EngineHit>, String> {
     parse_stack_exchange(body)
   }
 }

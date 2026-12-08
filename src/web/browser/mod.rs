@@ -26,7 +26,7 @@ pub mod track;
 use std::future::Future;
 use std::net::IpAddr;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -236,12 +236,29 @@ const ARRIVAL_POLL_MS: u64 = 250;
 const SETTLE_POLL_MS: u64 = 150;
 const SETTLE_MS: u64 = 2_000;
 
-fn idle_ms() -> u64 {
-  std::env::var("BMO_CHROME_IDLE_SECONDS")
-    .ok()
-    .and_then(|named| named.parse::<f64>().ok())
-    .filter(|seconds| *seconds > 0.0)
-    .map_or(180_000, |seconds| (seconds * 1_000.0) as u64)
+// How long a browser stands unused before it ends where `BMO_CHROME_IDLE_SECONDS` names no other length
+// (docs/web-access.md, 「Lifetime and cleanup」).
+const IDLE_MS: u64 = 180_000;
+
+// The idle length a browser started now is held to, or why the length `BMO_CHROME_IDLE_SECONDS` names does not
+// read.
+fn idle_ms() -> WebResult<u64> {
+  let unreadable = |why: String| WebError::new(why, Failure::BrowserUnavailable);
+
+  match std::env::var("BMO_CHROME_IDLE_SECONDS") {
+    Err(std::env::VarError::NotPresent) => Ok(IDLE_MS),
+    Err(std::env::VarError::NotUnicode(_)) => {
+      Err(unreadable("BMO_CHROME_IDLE_SECONDS is not text".to_owned()))
+    }
+    Ok(named) => named
+      .parse::<f64>()
+      .ok()
+      .filter(|seconds| *seconds > 0.0)
+      .map(|seconds| (seconds * 1_000.0) as u64)
+      .ok_or_else(|| {
+        unreadable(format!("BMO_CHROME_IDLE_SECONDS is {named}, not a number of seconds above 0"))
+      }),
+  }
 }
 
 /// What a navigation that came back with an error text actually was: the guard's refusal wherever one was
@@ -377,7 +394,7 @@ fn snapshot_expression() -> String {
     "(() => ({{
       url: location.href,
       title: document.title || \"\",
-      contentType: document.contentType || \"text/html\",
+      contentType: document.contentType,
       text: (document.body ? document.body.innerText : \"\").slice(0, {SNAPSHOT_CHARS}),
       html: (document.documentElement ? document.documentElement.outerHTML : \"\").slice(0, {SNAPSHOT_CHARS}),
       links: Array.from(document.links).slice(0, {LINK_CAP}).flatMap(link => {{
@@ -450,6 +467,8 @@ struct Inner {
   running: tokio::sync::Mutex<Option<Started>>,
   busy: AtomicUsize,
   idle: Mutex<Option<JoinHandle<()>>>,
+  // The idle length the browser last started was held to.
+  idle_ms: AtomicU64,
   closing: AtomicBool,
 }
 
@@ -469,6 +488,7 @@ impl Browser {
         running: tokio::sync::Mutex::new(None),
         busy: AtomicUsize::new(0),
         idle: Mutex::new(None),
+        idle_ms: AtomicU64::new(IDLE_MS),
         closing: AtomicBool::new(false),
       }),
     }
@@ -494,6 +514,7 @@ impl Browser {
     }
 
     if kept.is_none() {
+      self.inner.idle_ms.store(idle_ms()?, Ordering::SeqCst);
       *kept = Some(Started {
         running: self.inner.product.start(&self.inner.guard).await?,
         road,
@@ -519,11 +540,7 @@ impl Browser {
         .as_ref()
         .map(|response| response.mime_type.clone())
         .filter(|mime| !mime.is_empty())
-        .unwrap_or(if snapshot.content_type.is_empty() {
-          "text/html".into()
-        } else {
-          snapshot.content_type
-        }),
+        .unwrap_or(snapshot.content_type),
       title: snapshot.title,
       text: snapshot.text,
       html: snapshot.html,
@@ -661,8 +678,9 @@ impl Browser {
 
   fn arm_idle(&self) {
     let inner = Arc::downgrade(&self.inner);
+    let idle_ms = self.inner.idle_ms.load(Ordering::SeqCst);
     let idle = tokio::spawn(async move {
-      tokio::time::sleep(Duration::from_millis(idle_ms())).await;
+      tokio::time::sleep(Duration::from_millis(idle_ms)).await;
 
       let Some(inner) = inner.upgrade() else {
         return;

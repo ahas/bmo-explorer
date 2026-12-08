@@ -44,7 +44,8 @@ pub struct TapatalkPost {
   pub position: i64,
   pub id: String,
   pub author: String,
-  pub author_type: String,
+  /// The forum's word for the author's standing, where it gives one.
+  pub author_type: Option<String>,
   pub time: Option<DateTime<Utc>>,
   pub editor: Option<String>,
   pub edited: Option<DateTime<Utc>>,
@@ -275,7 +276,7 @@ fn parse_post(post: &Struct, position: i64) -> TapatalkPost {
     position: count(post.get("post_count")).unwrap_or(position),
     id: text(post.get("post_id")).unwrap_or_default(),
     author: text(post.get("post_author_name")).unwrap_or_else(|| "unknown".into()),
-    author_type: text(post.get("post_author_user_type")).unwrap_or_else(|| "normal".into()),
+    author_type: text(post.get("post_author_user_type")),
     time: time(post.get("post_time")).or_else(|| time(post.get("timestamp"))),
     editor: text(post.get("editor_name")),
     edited: time(post.get("edit_time")),
@@ -347,10 +348,9 @@ fn minute(at: Option<DateTime<Utc>>) -> String {
 fn post_head(post: &TapatalkPost) -> String {
   let mut parts = vec![
     format!("### #{}", post.position),
-    if post.author_type == "normal" {
-      post.author.clone()
-    } else {
-      format!("{} ({})", post.author, post.author_type)
+    match post.author_type.as_deref() {
+      None | Some("normal") => post.author.clone(),
+      Some(standing) => format!("{} ({standing})", post.author),
     },
     minute(post.time),
   ];

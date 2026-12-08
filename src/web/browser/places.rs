@@ -11,19 +11,27 @@ use std::time::Duration;
 // How often a start that found every place taken looks again.
 const POLL: Duration = Duration::from_millis(250);
 
-/// The places' lock files: `BMO_CHROME_PLACES` of them, three where it names none, in
-/// `BMO_CHROME_PLACES_DIR` or the temporary directory.
-pub fn place_paths() -> Vec<PathBuf> {
-  let count = std::env::var("BMO_CHROME_PLACES")
-    .ok()
-    .and_then(|named| named.parse::<usize>().ok())
-    .filter(|n| *n > 0)
-    .unwrap_or(3);
+// How many places the machine has where `BMO_CHROME_PLACES` names no other number (docs/web-access.md,
+// 「Lifetime and cleanup」).
+const PLACES: usize = 3;
+
+/// The places' lock files: `BMO_CHROME_PLACES` of them, three where it is not set, in
+/// `BMO_CHROME_PLACES_DIR` or the temporary directory; or why a number it names does not read.
+pub fn place_paths() -> Result<Vec<PathBuf>, String> {
+  let count = match std::env::var("BMO_CHROME_PLACES") {
+    Err(std::env::VarError::NotPresent) => PLACES,
+    Err(std::env::VarError::NotUnicode(_)) => return Err("BMO_CHROME_PLACES is not text".to_owned()),
+    Ok(named) => named
+      .parse::<usize>()
+      .ok()
+      .filter(|n| *n > 0)
+      .ok_or_else(|| format!("BMO_CHROME_PLACES is {named}, not a whole number of places above 0"))?,
+  };
   let dir = std::env::var_os("BMO_CHROME_PLACES_DIR")
     .filter(|dir| !dir.is_empty())
     .map_or_else(std::env::temp_dir, PathBuf::from);
 
-  (1..=count).map(|at| dir.join(format!("bmo-chrome-place-{at}.lock"))).collect()
+  Ok((1..=count).map(|at| dir.join(format!("bmo-chrome-place-{at}.lock"))).collect())
 }
 
 /// A place held; given back when dropped.

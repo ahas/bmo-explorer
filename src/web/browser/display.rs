@@ -168,12 +168,19 @@ impl PrivateDisplay {
       file.write_all(&authority_entry(&cookie)).map_err(unavailable)?;
     }
 
-    let mut child = Command::new(&setpriv)
+    let mut command = Command::new(&setpriv);
+
+    command
       .args(["--pdeathsig", "SIGKILL", &xvfb, "-displayfd", "1", "-auth"])
       .arg(&xauthority)
       .args(["-nolisten", "tcp", "-screen", "0", "1920x1080x24"])
-      .env_clear()
-      .env("PATH", std::env::var("PATH").unwrap_or_else(|_| "/usr/bin:/bin".into()))
+      .env_clear();
+    // The caller's search path alone, where it has one; `xvfb` is a whole path and needs none.
+    if let Some(path) = std::env::var_os("PATH") {
+      command.env("PATH", path);
+    }
+
+    let mut child = command
       .stdin(Stdio::null())
       .stdout(Stdio::piped())
       .stderr(Stdio::null())

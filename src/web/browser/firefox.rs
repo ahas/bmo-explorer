@@ -126,9 +126,13 @@ pub fn start_preferences(proxy_port: u16, folder: &Path) -> String {
     + "\n"
 }
 
-/// The environment Firefox starts in, and nothing of the caller's beyond its `PATH`, `HOME` and `LANG`: the
-/// private display with its authority file, a runtime folder of its own, a session bus address in the copy's
-/// `folder` that leads nowhere, Wayland turned off, and no crash reporter.
+// The locale Firefox runs in where its caller names none (docs/web-access.md, 「How the browser is started」).
+const LANG: &str = "C.UTF-8";
+
+/// The environment Firefox starts in, and nothing of the caller's beyond its `PATH`, `HOME` and `LANG`, each
+/// only where the caller has it, and `LANG` the declared `C.UTF-8` where it has none: the private display with
+/// its authority file, a runtime folder of its own, a session bus address in the copy's `folder` that leads
+/// nowhere, Wayland turned off, and no crash reporter.
 pub fn launch_environment(
   caller: impl Fn(&str) -> Option<String>,
   display: &str,
@@ -136,10 +140,22 @@ pub fn launch_environment(
   runtime_dir: &Path,
   folder: &Path,
 ) -> Vec<(String, String)> {
+  let passed = ["PATH", "HOME"].into_iter().filter_map(|name| Some((name.to_owned(), caller(name)?)));
+
+  passed
+    .chain([("LANG".to_owned(), caller("LANG").unwrap_or_else(|| LANG.to_owned()))])
+    .chain(launch_settings(display, xauthority, runtime_dir, folder))
+    .collect()
+}
+
+// What Firefox's environment holds whatever the caller's.
+fn launch_settings(
+  display: &str,
+  xauthority: &Path,
+  runtime_dir: &Path,
+  folder: &Path,
+) -> Vec<(String, String)> {
   vec![
-    ("PATH".to_owned(), caller("PATH").unwrap_or_else(|| "/usr/bin:/bin".to_owned())),
-    ("HOME".to_owned(), caller("HOME").unwrap_or_default()),
-    ("LANG".to_owned(), caller("LANG").unwrap_or_else(|| "C.UTF-8".to_owned())),
     ("DISPLAY".to_owned(), display.to_owned()),
     ("XAUTHORITY".to_owned(), xauthority.display().to_string()),
     ("XDG_RUNTIME_DIR".to_owned(), runtime_dir.display().to_string()),
@@ -490,7 +506,8 @@ impl Firefox {
 
   async fn started(&self, guard: &UrlGuard) -> WebResult<Box<dyn Running>> {
     let unavailable = |why: String| WebError::new(why, Failure::BrowserUnavailable);
-    let place = places::take_any(&places::place_paths())
+    let paths = places::place_paths().map_err(unavailable)?;
+    let place = places::take_any(&paths)
       .await
       .map_err(|why| unavailable(format!("No browser place on this machine can be taken: {why}")))?;
 

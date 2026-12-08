@@ -194,7 +194,8 @@ impl Chrome {
       ));
     }
 
-    let place = places::take_any(&places::place_paths()).await.map_err(|why| {
+    let paths = places::place_paths().map_err(|why| WebError::new(why, Failure::BrowserUnavailable))?;
+    let place = places::take_any(&paths).await.map_err(|why| {
       WebError::new(
         format!("No browser place on this machine can be taken: {why}"),
         Failure::BrowserUnavailable,

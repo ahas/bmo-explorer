@@ -99,7 +99,8 @@
 - **A slot is waited for, however far off:** a request takes the next slot of its queue and starts when the
   slot comes. No request is turned away for the wait in front of it.
 - **`429` and `Retry-After`:**
-  - When a page answers with them, that host's global time is pushed back.
+  - When a page answers with them, that host's global time is pushed back: by the `Retry-After` it names, and
+    by 5 seconds where a `429` names none.
   - The read waits until that time and then asks the real browser, where its strategy lets it; the site's own span
     is followed, never cut short and never copied into a bound of this layer's.
 
@@ -109,6 +110,8 @@
   allowance, under its issuer's label `research` (docs/api.md, 「What a placed tool reads of its record」). A
   record that names none of them is read `direct-then-browser`, at the default gaps, with no budget and no
   branch.
+- **The default gaps:** 1 second between two direct requests to one host, and 2 seconds between two requests
+  to one engine.
 - **Nothing a record carries is a clock:** no search, page or branch is refused or cut short because time has
   passed. A read ends with its answer, its own failure, or its caller letting go of it (「A read its caller lets
   go of」).
@@ -263,6 +266,9 @@
     under the cache root, `.cache/mozilla/firefox` beside the `.mozilla` that holds the profiles root (a
     snap's beside its own); no preference moves it, and a snap's Firefox ignores `XDG_CACHE_HOME`. That
     folder, by the copy's name, is removed with the copy.
+  - It is started with nothing of the caller's environment but `PATH`, `HOME` and `LANG`, each only where the
+    caller has it; where the caller has no `LANG`, as the tool host's web helper has none, `LANG` is
+    `C.UTF-8`, so its text is UTF-8 rather than the POSIX locale's ASCII.
   - An address that turns into a download fails the read, saying so: a browser shows no page for it.
   - A snap's Firefox is started in a user scope of the snap's own name made through the user's service
     manager, since its launcher would otherwise ask the session bus for one; the bus is cut only inside it.
@@ -382,9 +388,9 @@
 - **One context per session:** within the same session record the browser context is kept while it
   is used, preserving cookies.
 - **A few browsers on the machine at once.** A browser takes one of the machine's browser places before
-  it starts and gives it back as it ends; there are three, and `BMO_CHROME_PLACES` sets another number. A
-  place is a lock in the temporary directory, let go with the process holding it however that process
-  ends. A start that finds every place taken waits for one to be given back, however long that takes, and
+  it starts and gives it back as it ends; there are three, and `BMO_CHROME_PLACES` sets another number (one
+  that is not a whole number above 0 fails the start, naming it). A place is a lock in the temporary
+  directory, let go with the process holding it however that process ends. A start that finds every place taken waits for one to be given back, however long that takes, and
   is never turned away for having waited; a place whose lock file cannot be opened at all fails the start
   as unavailable.
 - **A start waits for what it started.** Its private display is waited for until the display names its
@@ -393,8 +399,9 @@
   line it or its launcher wrote, so the failure names its cause. On a loaded machine a fresh display and
   browser can stand silent for seconds before they answer, where an idle machine answers in about half a
   second.
-- **An idle browser ends.** A browser no read has used or waited for in three minutes is ended as at the
-  end below and gives its place back; the next page in that session starts a fresh one, with fresh cookies
+- **An idle browser ends.** A browser no read has used or waited for in three minutes, or the seconds
+  `BMO_CHROME_IDLE_SECONDS` names (one that is not a number above 0 fails the start, naming it), is ended
+  as at the end below and gives its place back; the next page in that session starts a fresh one, with fresh cookies
   (on Firefox, a fresh copy of the owner's profile). A record stands as long as its session — a resident
   program's for as long as the program stands — and a session that read one page an hour ago would
   otherwise keep a place, and a browser's memory, for hours. It is the release of a browser nothing is
@@ -617,6 +624,8 @@
 
 ### Order and mixing
 
+- **The query's language** is the one the search names; where it names none, a query written in Hangul is
+  Korean and any other is asked in no language, so no engine is told one.
 - **Korean-native engines** are asked first for a Korean query and last for anything else.
 - **One engine per request,** each through its own engine queue.
 - **The final list alternates** between the engines that answered, so one engine's first page never

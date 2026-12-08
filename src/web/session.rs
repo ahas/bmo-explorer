@@ -23,6 +23,9 @@ use crate::web::pdf::{is_pdf, pdf_text};
 pub use crate::forms::fetch::MAX_FETCH_CHARS;
 pub use crate::forms::slice::{DEFAULT_FETCH_CHARS, FetchSlice, render_slice, slice_content};
 
+// How far a 429 that names no Retry-After pushes its host back (docs/web-access.md, 「Pacing」).
+const UNNAMED_RETRY_AFTER_MS: u64 = 5_000;
+
 /// A GitHub file page shows a rendered screen around the file; what an agent wants is the file.
 pub fn raw_url_for(url: &str) -> String {
   let Ok(parsed) = Url::parse(url) else {
@@ -353,7 +356,7 @@ impl WebSession {
       self
         .parts
         .store
-        .defer(&page_key, now + fetched.retry_after_ms.unwrap_or(5_000), now)
+        .defer(&page_key, now + fetched.retry_after_ms.unwrap_or(UNNAMED_RETRY_AFTER_MS), now)
         .await
         .map_err(crate::web::pacing::store_failure)?;
     }

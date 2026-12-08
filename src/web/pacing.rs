@@ -14,6 +14,7 @@ use sqlx::{Connection, Row};
 
 use crate::web::clock::Clock;
 use crate::web::error::{Failure, WebError, WebResult};
+use crate::web::identity::{self, Identity};
 use crate::web::jar::StoredCookie;
 
 // What an engine was last seen to do is one of the web's forms, kept here and read from the store.
@@ -49,7 +50,7 @@ impl Route {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Recipe {
   pub engine: String,
-  pub identity: String,
+  pub identity: Identity,
   pub interval_ms: u64,
   pub route: Route,
   pub warm_up: bool,
@@ -203,6 +204,13 @@ fn stored(row: &SqliteRow, column: &str) -> Option<u64> {
   row.try_get::<Option<i64>, _>(column).ok().flatten().map(|value| value.max(0) as u64)
 }
 
+// A column the table holds NOT NULL, read whole: a value that does not read is the store's fault, never 0.
+fn required(row: &SqliteRow, column: &str) -> Result<u64, String> {
+  let value: i64 = row.try_get(column).map_err(failed)?;
+
+  u64::try_from(value).map_err(|_| format!("Invalid stored web engine {column}: {value}"))
+}
+
 fn failed(why: sqlx::Error) -> String {
   why.to_string()
 }
@@ -341,17 +349,19 @@ impl Pacing for StorePacing {
       row
         .map(|row| {
           let route: String = row.try_get("route").map_err(failed)?;
+          let identity: String = row.try_get("identity").map_err(failed)?;
 
           Ok(Recipe {
             engine: engine.clone(),
-            identity: row.try_get("identity").map_err(failed)?,
-            interval_ms: stored(&row, "interval_ms").unwrap_or(0),
+            identity: identity::named(&identity)
+              .ok_or_else(|| format!("Invalid stored web engine identity: {identity}"))?,
+            interval_ms: required(&row, "interval_ms")?,
             route: Route::named(&route)
               .ok_or_else(|| format!("Invalid stored web engine route: {route}"))?,
-            warm_up: stored(&row, "warm_up") == Some(1),
+            warm_up: required(&row, "warm_up")? == 1,
             cause: row.try_get("cause").map_err(failed)?,
             evidence: row.try_get("evidence").map_err(failed)?,
-            set_at: stored(&row, "set_at").unwrap_or(0),
+            set_at: required(&row, "set_at")?,
           })
         })
         .transpose()
@@ -370,7 +380,7 @@ impl Pacing for StorePacing {
            evidence = excluded.evidence, set_at = excluded.set_at",
       )
       .bind(&recipe.engine)
-      .bind(&recipe.identity)
+      .bind(recipe.identity.name)
       .bind(whole(recipe.interval_ms))
       .bind(recipe.route.name())
       .bind(i64::from(recipe.warm_up))

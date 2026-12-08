@@ -46,15 +46,18 @@ pub const IDENTITIES: [Identity; 4] = [
 /// Page fetches ask as the machine the web layer runs on.
 pub const DEFAULT: Identity = IDENTITIES[0];
 
-/// The identity a recipe names, or the default where it names none this code knows.
-pub fn named(name: Option<&str>) -> Identity {
-  IDENTITIES.into_iter().find(|one| Some(one.name) == name).unwrap_or(DEFAULT)
+/// The identity of this name, or none where this code knows no identity by it.
+pub fn named(name: &str) -> Option<Identity> {
+  IDENTITIES.into_iter().find(|one| one.name == name)
 }
 
 /// The identity after this one, round the list: what an engine moves to when a site reads the browser it
 /// asked as and refuses it.
 pub fn next(current: Identity) -> Identity {
-  let at = IDENTITIES.iter().position(|one| one.name == current.name).unwrap_or(0);
+  let at = IDENTITIES
+    .iter()
+    .position(|one| one.name == current.name)
+    .expect("every identity stands in IDENTITIES");
 
   IDENTITIES[(at + 1) % IDENTITIES.len()]
 }

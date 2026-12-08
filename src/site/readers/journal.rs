@@ -1138,7 +1138,25 @@ pub fn render_article(
     (whole, "WHOLE TEXT".to_owned())
   };
   let parts = parts_of(&lines);
-  let index = request.part.unwrap_or(1).saturating_sub(1).min(parts.len() - 1);
+  let asked_part = request.part.unwrap_or(1);
+
+  if asked_part == 0 || asked_part > parts.len() {
+    return [
+      head,
+      vec![
+        String::new(),
+        format!(
+          "NO SUCH PART: {what} stands in {} part(s), and part {asked_part} is not one of them; ask again with a part from 1 to {}.",
+          parts.len(),
+          parts.len()
+        ),
+      ],
+    ]
+    .concat()
+    .join("\n");
+  }
+
+  let index = asked_part - 1;
   let part_line = if parts.len() > 1 {
     format!(
       " — PART {} of {}; ask for part {} with the same section for more",

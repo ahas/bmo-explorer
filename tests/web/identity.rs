@@ -23,11 +23,10 @@ fn every_identity_is_one_chrome_of_the_installed_version_and_says_the_same_platf
     assert!(!identity.user_agent.to_lowercase().contains("bot"));
   }
 
-  assert_eq!(named(Some("android")).name, "android");
-  assert_eq!(named(Some("not-an-identity")).name, "linux");
-  assert_eq!(named(None).name, "linux");
-  assert_eq!(next(named(Some("linux"))).name, "windows");
-  assert_eq!(next(named(Some("android"))).name, "linux");
+  assert_eq!(named("android").map(|one| one.name), Some("android"));
+  assert_eq!(named("not-an-identity"), None);
+  assert_eq!(next(IDENTITIES[0]).name, "windows");
+  assert_eq!(next(IDENTITIES[3]).name, "linux");
 }
 
 #[test]

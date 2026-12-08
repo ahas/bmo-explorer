@@ -22,12 +22,21 @@ pub struct Rests {
   pub refusal_ms: i64,
 }
 
+/// One of the rests `Rests` holds, by the name a cooldown line gives it.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Rest {
+  Failure,
+  Network,
+  Refusal,
+}
+
 /// One line of the rest lengths as a reader is shown them, naming the rest it takes.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Cooldown {
   pub reason: String,
-  pub rest: String,
+  pub rest: Rest,
 }
 
 #[derive(Debug, Deserialize)]
@@ -39,13 +48,12 @@ pub struct Roster {
 }
 
 impl Rests {
-  /// The length of a rest by the name a cooldown line gives it.
-  pub fn named(&self, rest: &str) -> Option<i64> {
+  /// The length of a rest a cooldown line names.
+  pub fn of(&self, rest: Rest) -> i64 {
     match rest {
-      "failure" => Some(self.failure_ms),
-      "network" => Some(self.network_ms),
-      "refusal" => Some(self.refusal_ms),
-      _ => None,
+      Rest::Failure => self.failure_ms,
+      Rest::Network => self.network_ms,
+      Rest::Refusal => self.refusal_ms,
     }
   }
 }

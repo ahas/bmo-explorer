@@ -44,7 +44,8 @@ pub struct Solution {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ForumTopic {
   pub id: i64,
-  pub slug: String,
+  /// The topic's slug, where the forum gives one.
+  pub slug: Option<String>,
   pub title: String,
   pub tags: Vec<String>,
   pub created: Option<String>,
@@ -68,7 +69,8 @@ pub struct RawPost {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ForumHit {
   pub topic: i64,
-  pub slug: String,
+  /// The topic's slug, where the forum gives one.
+  pub slug: Option<String>,
   pub title: String,
   pub posts: i64,
   pub created: Option<String>,
@@ -242,7 +244,7 @@ pub fn parse_topic(body: &str) -> Option<ForumTopic> {
 
   Some(ForumTopic {
     id,
-    slug: text(topic.get("slug")).unwrap_or_else(|| "topic".into()),
+    slug: text(topic.get("slug")),
     title,
     tags: tags_of(topic.get("tags")),
     created: text(topic.get("created_at")),
@@ -383,7 +385,7 @@ pub fn parse_search(body: &str) -> Option<Vec<ForumHit>> {
 
         Some(ForumHit {
           topic: id,
-          slug: text(topic.get("slug")).unwrap_or_else(|| "topic".into()),
+          slug: text(topic.get("slug")),
           title,
           posts: count(topic.get("posts_count")).unwrap_or(0),
           created: text(topic.get("created_at")),
@@ -435,10 +437,14 @@ pub fn readable_markdown(markdown: &str) -> String {
     .into_owned()
 }
 
-pub fn topic_page(origin: &str, id: i64, slug: &str, post: Option<i64>) -> String {
+/// A topic's page, `/t/<slug>/<id>`, or `/t/<id>` where the forum gives no slug, and the post after it where one
+/// past the first is named.
+pub fn topic_page(origin: &str, id: i64, slug: Option<&str>, post: Option<i64>) -> String {
+  let topic = slug.map_or_else(|| format!("{origin}/t/{id}"), |slug| format!("{origin}/t/{slug}/{id}"));
+
   match post {
-    Some(post) if post > 1 => format!("{origin}/t/{slug}/{id}/{post}"),
-    _ => format!("{origin}/t/{slug}/{id}"),
+    Some(post) if post > 1 => format!("{topic}/{post}"),
+    _ => topic,
   }
 }
 
@@ -513,7 +519,7 @@ pub fn render_topic(
   let mut lines = vec![
     format!(
       "SOURCE PAGE: {} ({}, read from the forum's own JSON and raw views)",
-      topic_page(forum.origin, topic.id, &topic.slug, first),
+      topic_page(forum.origin, topic.id, topic.slug.as_deref(), first),
       forum.forum_name
     ),
     format!("Title: {}", topic.title),
@@ -541,7 +547,7 @@ pub fn render_topic(
       } else {
         format!(" by {}", solution.username)
       },
-      topic_page(forum.origin, topic.id, &topic.slug, Some(solution.post))
+      topic_page(forum.origin, topic.id, topic.slug.as_deref(), Some(solution.post))
     ),
   });
   lines.push(match first {
@@ -601,7 +607,7 @@ pub fn render_search(forum: &DiscourseForum, query: &str, hits: &[ForumHit]) -> 
       head.push(format!("tags {}", hit.tags.join(", ")));
     }
 
-    head.push(topic_page(forum.origin, hit.topic, &hit.slug, None));
+    head.push(topic_page(forum.origin, hit.topic, hit.slug.as_deref(), None));
 
     let head = head.join(" · ");
 

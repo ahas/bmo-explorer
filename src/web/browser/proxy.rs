@@ -206,9 +206,13 @@ async fn serve(request: Request<Incoming>, resolve: Resolver) -> Result<Response
   // The request as the origin server should see it: the path alone, no proxy headers, and the connection
   // closed after the answer.
   let (mut parts, body) = request.into_parts();
+  // An empty path is sent as "/", as RFC 9112 (§3.2.1) has a client send it.
   let path = uri.path_and_query().map_or("/", |path| path.as_str()).to_owned();
+  let Ok(origin_form) = Uri::try_from(path) else {
+    return Ok(refusal(StatusCode::BAD_REQUEST));
+  };
 
-  parts.uri = Uri::try_from(path).unwrap_or_else(|_| Uri::from_static("/"));
+  parts.uri = origin_form;
   for name in ["proxy-connection", "proxy-authorization", "connection", "keep-alive"] {
     parts.headers.remove(name);
   }
