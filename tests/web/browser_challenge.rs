@@ -103,6 +103,8 @@ struct Scripted {
   phases: Vec<Phase>,
   opening: AtomicUsize,
   stage: Value,
+  /// Where set, the stage probe's evaluate fails with this text.
+  stage_error: Option<&'static str>,
   clear: Clear,
   downs: AtomicUsize,
   ups: AtomicUsize,
@@ -191,6 +193,10 @@ impl Running for Scripted {
         if asks_the_drag_off(expression) {
           seen.disarms += 1;
           self.disarmed.store(true, Ordering::SeqCst);
+        }
+
+        if let Some(text) = self.stage_error {
+          return Err(WebError::new(text, Failure::Transport));
         }
 
         return Ok(self.stage.clone());
@@ -309,6 +315,7 @@ fn script(phases: Vec<Phase>, stage: Value, clear: Clear) -> Arc<Scripted> {
     phases,
     opening: AtomicUsize::new(0),
     stage,
+    stage_error: None,
     clear,
     downs: AtomicUsize::new(0),
     ups: AtomicUsize::new(0),
@@ -318,6 +325,15 @@ fn script(phases: Vec<Phase>, stage: Value, clear: Clear) -> Arc<Scripted> {
     seen: Mutex::new(Seen::default()),
     watch: PageWatch::default(),
   })
+}
+
+// The same gate whose stage probe cannot be evaluated at all.
+fn script_failing_stage(text: &'static str) -> Arc<Scripted> {
+  let mut script = Arc::try_unwrap(script(vec![gate()], nothing(), Clear::Never)).ok().expect("one holder");
+
+  script.stage_error = Some(text);
+
+  Arc::new(script)
 }
 
 // A started browser is the script itself, boxed; the script outlives any one start.
@@ -545,6 +561,46 @@ async fn a_slider_missing_a_number_is_refused_naming_the_field() {
     assert!(tried.log.is_empty(), "no round was acted on: {:?}", tried.log);
     assert_eq!(seen(&script).downs, 0, "nothing was pressed");
   }
+}
+
+// A probe that does not report the device pixel ratio is refused naming `dpr`, and nothing is pressed.
+#[tokio::test]
+async fn a_probe_missing_dpr_is_refused_naming_the_field() {
+  let mut stage = checkbox(40.0, 200.0);
+
+  stage.as_object_mut().unwrap().remove("dpr");
+
+  let script = script(vec![gate()], stage, Clear::Never);
+  let document = read(&script, true, Bounds::default(), None).await.unwrap();
+
+  let ChallengeMark::Remains(tried) = document.challenge else {
+    panic!("a probe without `dpr` was to be refused: {:?}", document.challenge)
+  };
+  let Outcome::Unreadable { why } = &tried.outcome else {
+    panic!("the account names the missing field: {:?}", tried.outcome)
+  };
+  assert!(why.contains("`dpr`"), "{why}");
+  assert!(tried.log.is_empty(), "no round was acted on: {:?}", tried.log);
+  assert_eq!(seen(&script).downs, 0, "nothing was pressed");
+}
+
+// A probe whose evaluate fails is refused naming the failed evaluate and its error, not read as an empty stage.
+#[tokio::test]
+async fn a_failed_probe_evaluate_is_refused_naming_the_failure() {
+  let script = script_failing_stage("the page went away mid-evaluate");
+  let document = read(&script, true, Bounds::default(), None).await.unwrap();
+
+  let ChallengeMark::Remains(tried) = document.challenge else {
+    panic!("a failed probe was to be refused: {:?}", document.challenge)
+  };
+  let Outcome::Unreadable { why } = &tried.outcome else {
+    panic!("the account names the failed evaluate: {:?}", tried.outcome)
+  };
+  assert!(why.contains("evaluate failed"), "{why}");
+  assert!(why.contains("the page went away mid-evaluate"), "{why}");
+  assert!(tried.log.is_empty(), "no round was acted on: {:?}", tried.log);
+  let saw = seen(&script);
+  assert_eq!((saw.downs, saw.shots), (0, 0), "nothing was pressed or looked at");
 }
 
 // Where the page carries no pictures that could be copied, the round is read off the screen by the vision

@@ -55,12 +55,12 @@ pub enum Outcome {
   Ended { why: String },
   /// The loop's own bound came first: which bound, and where it stopped.
   Stopped { at: &'static str },
-  /// The stage's probe answered a slider without a field it must carry; no round was acted on it.
+  /// The stage's probe failed or answered without a field it must carry; no round was acted on it.
   Unreadable { why: String },
 }
 
 /// What one probe round read of the stage, as the page shows it.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 struct Stage {
   dpr: f64,
   checkbox: Option<(f64, f64)>,
@@ -68,7 +68,7 @@ struct Stage {
   input: Option<(f64, f64)>,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 struct Slider {
   handle: (f64, f64),
   board_x: f64,
@@ -82,7 +82,7 @@ struct Slider {
 /// and its pictures only cross when they can be copied without tainting — a cross-origin picture answers
 /// null and the round is read by the vision road instead.
 pub const STAGE: &str = r#"(() => {
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = window.devicePixelRatio;
   const show = (el) => {
     el.scrollIntoView({ block: "center" });
     const r = el.getBoundingClientRect();
@@ -126,7 +126,7 @@ pub const STAGE: &str = r#"(() => {
       };
       slider = {
         x: hr.x + hr.width / 2, y: hr.y + hr.height / 2,
-        boardX: br.x, boardScale: br.width / (board.naturalWidth || br.width),
+        boardX: br.x, boardScale: board.naturalWidth ? br.width / board.naturalWidth : null,
         piece: copy(handle), background: copy(board),
       };
     }
@@ -298,20 +298,34 @@ async fn wait_through(running: &dyn Running, clock: &dyn Clock, ms: u64) -> Watc
 }
 
 async fn probe(running: &dyn Running) -> Result<Stage, String> {
-  let Ok(found) = running.evaluate(STAGE).await else {
-    return Ok(Stage::default());
-  };
+  let found = running
+    .evaluate(STAGE)
+    .await
+    .map_err(|failed| format!("the stage probe's evaluate failed: {}", failed.message))?;
+
+  let dpr = found["dpr"]
+    .as_f64()
+    .filter(|dpr| *dpr > 0.0)
+    .ok_or("the stage probe carries no positive number `dpr`")?;
 
   let mut stage = Stage {
-    dpr: found["dpr"].as_f64().unwrap_or(1.0),
+    dpr,
     checkbox: point(&found["boxPoint"]),
     input: point(&found["input"]),
     slider: None,
   };
 
   if !found["slider"].is_null() {
-    let decoded =
-      |b64: &Value| b64.as_str().and_then(|one| base64::engine::general_purpose::STANDARD.decode(one).ok());
+    let decoded = |field: &str| -> Result<Option<Vec<u8>>, String> {
+      match &found["slider"][field] {
+        Value::Null => Ok(None),
+        Value::String(one) => base64::engine::general_purpose::STANDARD
+          .decode(one)
+          .map(Some)
+          .map_err(|failed| format!("the stage probe's slider `{field}` is not readable base64: {failed}")),
+        _ => Err(format!("the stage probe's slider `{field}` is neither a picture nor null")),
+      }
+    };
 
     let number = |field: &str| {
       found["slider"][field]
@@ -323,8 +337,8 @@ async fn probe(running: &dyn Running) -> Result<Stage, String> {
       handle: (number("x")?, number("y")?),
       board_x: number("boardX")?,
       board_scale: number("boardScale")?,
-      piece: decoded(&found["slider"]["piece"]),
-      background: decoded(&found["slider"]["background"]),
+      piece: decoded("piece")?,
+      background: decoded("background")?,
     });
   }
 
@@ -366,7 +380,7 @@ async fn act(
       && found["kind"].as_str() == Some("slider")
       && let Some(gap) = found["gap_x"].as_f64()
     {
-      let at = slider.board_x + gap / stage.dpr.max(1.0) * slider.board_scale;
+      let at = slider.board_x + gap / stage.dpr * slider.board_scale;
       drag(running, clock, *place, slider.handle, (at, slider.handle.1)).await;
       *place = (at, slider.handle.1);
 
@@ -397,7 +411,7 @@ async fn act(
       }
       "image" | "checkbox" => {
         if let Some((x, y)) = click_of(&found) {
-          let at = (x / stage.dpr.max(1.0), y / stage.dpr.max(1.0));
+          let at = (x / stage.dpr, y / stage.dpr);
 
           click(running, clock, *place, at).await;
           *place = at;

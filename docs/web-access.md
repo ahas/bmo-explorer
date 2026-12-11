@@ -514,9 +514,10 @@
     widget's box, a slider's handle over its board, a field the site asks words in, or nothing at all to act
     on. The probe names those places in the page's own view, and for a slider it also carries the two pictures
     of it, copied through the page where that copy stands untainted.
-  - **A slider the probe answers without one of its numbers is refused:** a slider whose `x`, `y`, `boardX` or
-    `boardScale` is missing stops the loop, and its account names that field; no round acts on a slider that
-    is guessed.
+  - **A probe that does not read is refused:** a probe that does not report `dpr`, a slider whose `x`, `y`,
+    `boardX` or `boardScale` is missing, and a probe whose evaluate fails each stop the loop, and its account
+    names the missing field or the failed evaluate with its error text; no round acts on a stage that is
+    guessed, and nothing is pressed.
   - **Take the browser's own drag off a slider handle:** where the probe names a handle, that handle is first
     asked not to start the browser's native image drag, and a drag start it still answers, its own or from a
     picture inside it, is cancelled where the handle stands. Without this a plain image handle, which is what
