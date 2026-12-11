@@ -96,11 +96,6 @@ pub fn localized(value: f64, min: usize, max: usize) -> String {
   }
 }
 
-/// A number with at most `decimals` decimals as `toLocaleString` writes it.
-pub fn grouped_with(value: f64, decimals: usize) -> String {
-  localized(value, 0, decimals)
-}
-
 /// A number as `toLocaleString("ko-KR")` writes it: grouped, at most three decimals.
 pub fn grouped(value: f64) -> String {
   localized(value, 0, 3)

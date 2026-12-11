@@ -15,10 +15,6 @@ pub const PROTOCOL: u32 = 1;
 /// The manifest's file name in a tool's folder.
 pub const MANIFEST: &str = "tool.toml";
 
-/// The folder under a tool's folder a deployment places its built tool in, the only one a reader of a
-/// placed tool reads.
-pub const PLACED: &str = ".placed";
-
 /// How the host runs a tool: a process per call, or one MCP server per record.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -490,20 +486,4 @@ fn schema(dir: &Path, file: &str) -> Result<Value, String> {
   }
 
   Ok(read)
-}
-
-/// Every tool folder a tree's `tools/` holds, by its name: each folder whose name starts with neither `_` nor `.`,
-/// in order of name.
-pub fn tool_folders(tools: &Path) -> Vec<String> {
-  let mut found: Vec<String> = std::fs::read_dir(tools)
-    .into_iter()
-    .flatten()
-    .flatten()
-    .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
-    .filter_map(|entry| entry.file_name().into_string().ok())
-    .filter(|name| !name.starts_with(['_', '.']))
-    .collect();
-
-  found.sort();
-  found
 }

@@ -86,10 +86,6 @@ impl Tree {
     }
   }
 
-  pub fn is_fields(&self) -> bool {
-    matches!(self, Tree::Fields(_))
-  }
-
   pub fn as_str(&self) -> Option<&str> {
     match self {
       Tree::Scalar(Value::String(text)) => Some(text),

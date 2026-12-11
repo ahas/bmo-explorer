@@ -29,20 +29,6 @@ impl Hints {
     idempotent: None,
     open_world: false,
   };
-  /// A tool that writes what it is handed, the same way however often it is handed it.
-  pub const WRITES: Self = Self {
-    read_only: false,
-    destructive: false,
-    idempotent: Some(true),
-    open_world: false,
-  };
-  /// A tool that takes something away.
-  pub const DELETES: Self = Self {
-    read_only: false,
-    destructive: true,
-    idempotent: None,
-    open_world: false,
-  };
 }
 
 /// A smaller form of a tool shown where a session holds a role's bundle and not the tool's whole

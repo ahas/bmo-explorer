@@ -211,11 +211,6 @@ impl Fixtures {
     self
   }
 
-  pub fn refused_first(self, url: &str, said: &[&str]) -> Self {
-    locked(&self.first_refusals).insert(url.to_owned(), said.iter().map(|one| (*one).to_owned()).collect());
-    self
-  }
-
   pub fn refused(mut self, url: &str, said: impl Into<String>) -> Self {
     self.refusals.insert(url.to_owned(), said.into());
     self
@@ -223,39 +218,6 @@ impl Fixtures {
 
   pub fn answer(mut self, url: &str, body: impl Into<String>, answer: impl Into<String>) -> Self {
     self.answers.insert((url.to_owned(), body.into()), answer.into());
-    self
-  }
-
-  /// The search engines' answer to every search, as a fixture holds it: `{ hits: [{ title, url, snippet, engine }],
-  /// unresponsive: [..] }`.
-  pub fn searched(mut self, found: &Value) -> Self {
-    let names = |key: &str| {
-      found[key]
-        .as_array()
-        .map(|names| names.iter().filter_map(Value::as_str).map(str::to_owned).collect())
-        .unwrap_or_default()
-    };
-    let hits = found["hits"]
-      .as_array()
-      .map(|hits| {
-        hits
-          .iter()
-          .map(|hit| SearchHit {
-            title: hit["title"].as_str().unwrap_or("").to_owned(),
-            url: hit["url"].as_str().unwrap_or("").to_owned(),
-            snippet: hit["snippet"].as_str().unwrap_or("").to_owned(),
-            engine: hit["engine"].as_str().unwrap_or("").to_owned(),
-          })
-          .collect()
-      })
-      .unwrap_or_default();
-
-    self.engine = Some(SearchResults {
-      hits,
-      unresponsive: names("unresponsive"),
-      off_topic: names("offTopic"),
-      health: Vec::new(),
-    });
     self
   }
 

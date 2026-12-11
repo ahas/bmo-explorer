@@ -5,7 +5,7 @@
 
 use crate::tool::manifest::Manifest;
 use crate::tool::{Answer, Hints, Served, Session, Tool};
-use serde_json::{Value, json};
+use serde_json::Value;
 use url::Url;
 
 use crate::site::contract::SiteTool;
@@ -20,9 +20,6 @@ pub const REACHING: Hints = Hints {
   idempotent: None,
   open_world: true,
 };
-
-/// The facts list of the web namespace a site tool adds itself to.
-pub const CATALOGUE: &str = "sites";
 
 /// A site tool as its placed executable serves it.
 pub struct Placed<T>(pub T);
@@ -58,35 +55,9 @@ impl<T: SiteTool> Tool for Placed<T> {
   }
 }
 
-/// A site tool's line in the web listing: its name, what it fetches, the site, since when, and the addresses it
-/// claims.
-pub fn listing_line(name: &str, what: &str, site: &str, since: &str, forms: Option<&str>) -> String {
-  let answers = forms.map(|forms| format!(" · answers {forms}")).unwrap_or_default();
-
-  format!("- {name} — {what} · {site} · since {since}{answers}")
-}
-
-/// A site tool's place in the listing, the oldest reading first: the date it was made, read as its digits.
-pub fn listing_order(since: &str) -> i64 {
-  since.chars().filter(char::is_ascii_digit).collect::<String>().parse().unwrap_or(0)
-}
-
 /// The sites a tool reads: the hosts its site line and its claimed forms name.
 pub fn sites_read(site: &str, forms: Option<&str>) -> Vec<String> {
   crate::site::sites::sites_named_in(&format!("{site} {}", forms.unwrap_or("")))
-}
-
-/// The hosts a placed site tool's manifest claims: those its forms name, then those its trait adds.
-pub fn claimed_hosts<T: SiteTool>() -> Vec<String> {
-  let mut hosts = T::FORMS.map(|forms| sites_read("", Some(forms))).unwrap_or_default();
-
-  for host in T::ALSO_CLAIMS {
-    if !hosts.iter().any(|named| named == host) {
-      hosts.push((*host).to_owned());
-    }
-  }
-
-  hosts
 }
 
 /// The entry of a tool's own test crate that claims an address, with the arguments it reads the page with, asked
@@ -112,80 +83,4 @@ pub fn claiming(tools: &'static [&'static dyn Served], url: &Url) -> Option<(&'s
 pub fn reads<T: SiteTool>(site: &str, url: Option<&str>) -> bool {
   url.and_then(|url| Url::parse(url).ok()).is_some_and(|url| T::claim(&url).is_some())
     || sites_read(T::SITE, T::FORMS).iter().any(|named| named == site)
-}
-
-/// A site tool's item in the web namespace's site catalogue, less the name the host heads it with: what it
-/// fetches, the site, when it was made, its arguments, the addresses it claims, its description and the sites
-/// it reads.
-pub fn catalogue_item(
-  what: &str,
-  site: &str,
-  since: &str,
-  input_schema: &Value,
-  forms: Option<&str>,
-  description: &str,
-) -> Value {
-  let arguments: Vec<&String> = input_schema["properties"]
-    .as_object()
-    .map(|fields| fields.keys().collect())
-    .unwrap_or_default();
-
-  json!({
-    "what": what,
-    "site": site,
-    "since": since,
-    "arguments": arguments,
-    "answers": forms,
-    "description": description,
-    "reads": sites_read(site, forms),
-  })
-}
-
-/// Where a placed site tool's manifest says otherwise than its tool of what the host reads without running it:
-/// its listing line and order, its catalogue item and the hosts it claims, which are those its forms name. A
-/// tool's own test asks it beside `Manifest::differences`.
-pub fn declared_differences<T: SiteTool>(manifest: &Manifest) -> Vec<String> {
-  let at = format!("web/{}", T::NAME);
-  let Some(entry) = manifest.entries.iter().find(|entry| entry.full_name() == at) else {
-    return vec![format!("{at}: no entry declares it")];
-  };
-  let line = listing_line(T::NAME, T::WHAT, T::SITE, T::SINCE, T::FORMS);
-  let order = listing_order(T::SINCE);
-  // The entry's schema is the one `Manifest::differences` holds to the tool's input type.
-  let mut item = catalogue_item(T::WHAT, T::SITE, T::SINCE, &entry.input_schema, T::FORMS, T::DESCRIPTION);
-  let mut differ = Vec::new();
-
-  if entry.listing.as_ref().map(|listing| (listing.line.as_str(), listing.order)) != Some((&*line, order)) {
-    differ.push(format!(
-      "{at}: its listing differs from its tool's, which is line = {line:?}, order = {order}"
-    ));
-  }
-
-  let declared = entry
-    .facts
-    .as_ref()
-    .and_then(|facts| facts.lists.get(CATALOGUE))
-    .cloned()
-    .map(Value::Object);
-
-  if let Some(fields) = item.as_object_mut() {
-    fields.retain(|_, value| !value.is_null());
-  }
-
-  if declared.as_ref() != Some(&item) {
-    differ.push(format!(
-      "{at}: its [entry.facts.lists.{CATALOGUE}] differs from its tool's, which is {item}"
-    ));
-  }
-
-  let hosts = claimed_hosts::<T>();
-  let claimed = entry.claims.as_ref().map(|claims| claims.hosts.clone()).unwrap_or_default();
-
-  if claimed != hosts {
-    differ.push(format!(
-      "{at}: its claimed hosts differ from those its forms name and its trait adds, which are {hosts:?}"
-    ));
-  }
-
-  differ
 }

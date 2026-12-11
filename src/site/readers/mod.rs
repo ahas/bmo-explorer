@@ -1,8 +1,6 @@
-//! The readings more than one site tool stands on (docs/site-contract.md): a page's markup as a tree of nodes, a
-//! journal article, a Discourse forum, a Tapatalk forum, and text placed on a page by its coordinates.
+//! The readings more than one site tool stands on (docs/site-contract.md): a page's markup as a tree of nodes, the
+//! numbers, orders, markets and scripts a page holds, and text placed on a page by its coordinates.
 
-pub mod discourse;
-pub mod journal;
 pub mod market;
 pub mod markup;
 pub mod numbers;
@@ -10,21 +8,6 @@ pub mod ordered;
 pub mod placed;
 pub mod plain;
 pub mod script;
-pub mod tapatalk;
-
-use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
-
-// What an address component keeps as it stands, as a page's own encodeURIComponent keeps it.
-const COMPONENT: &AsciiSet = &NON_ALPHANUMERIC
-  .remove(b'-')
-  .remove(b'_')
-  .remove(b'.')
-  .remove(b'!')
-  .remove(b'~')
-  .remove(b'*')
-  .remove(b'\'')
-  .remove(b'(')
-  .remove(b')');
 
 /// A text's length as a page's own scripts count it, in UTF-16 units.
 pub fn units(text: &str) -> usize {
@@ -83,9 +66,4 @@ pub fn fitted_from(blocks: &[String], room: usize, always: usize) -> (Vec<String
   }
 
   (kept, blocks.len())
-}
-
-/// A text written into an address as one component of it, as a page's own encodeURIComponent writes it.
-pub fn url_component(text: &str) -> String {
-  utf8_percent_encode(text, COMPONENT).to_string()
 }

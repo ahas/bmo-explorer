@@ -587,11 +587,6 @@
   the site's own check came to its own end and the retried read answered the page.
 - **Browser failures:** if the browser cannot be started, that is left as a failure as it is.
 
-### A Discourse topic's post
-
-- **A topic's address that names no post number reads from post 1:** the post number, where the address
-  names none, is 1, and a search hit naming no post shows its blurb as `#1`.
-
 ## Search engines
 
 ### Each engine is its own module

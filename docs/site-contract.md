@@ -39,7 +39,7 @@
 - **The site contract is a module of this repository:** the site-tool trait, the roads a tool is
   given (「What a tool is given」) and the stand-in a test reads its fixtures through, the client a
   placed tool reaches the web helper by and the wrapper serving a site tool as a placed entry, the
-  readings several tools share — markup, scripts, numbers, journals, the forum engines. This
+  readings several tools share — markup, scripts, numbers, orders, markets and placed text. This
   repository's own tools and the web helper link it.
 - **A site tool of another repository stands on the wire, not on this code:** it speaks the tool host's
   call protocol and asks the record's web helper on its socket, in the shapes 「The web helper's socket」

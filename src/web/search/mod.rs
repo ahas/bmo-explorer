@@ -136,15 +136,6 @@ pub fn search_terms(query: &str) -> Vec<String> {
     .collect()
 }
 
-/// Whether an engine answered something other than what it was asked: fewer than half the query's terms
-/// carried anywhere in its answer, over a query of two terms and more. The words that decided it, or nothing.
-pub fn off_topic_answer(query: &str, hits: &[SearchHit]) -> Option<String> {
-  let haystacks: Vec<String> =
-    hits.iter().map(|hit| format!("{} {} {}", hit.title, hit.url, hit.snippet)).collect();
-
-  off_topic_terms(query, &haystacks)
-}
-
 /// Whether an answer carrying these lines is off the query, by the terms it carries. The words that decided
 /// it, or nothing.
 fn off_topic_terms(query: &str, haystacks: &[String]) -> Option<String> {
