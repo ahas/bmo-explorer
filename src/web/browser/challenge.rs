@@ -55,6 +55,8 @@ pub enum Outcome {
   Ended { why: String },
   /// The loop's own bound came first: which bound, and where it stopped.
   Stopped { at: &'static str },
+  /// The stage's probe answered a slider without a field it must carry; no round was acted on it.
+  Unreadable { why: String },
 }
 
 /// What one probe round read of the stage, as the page shows it.
@@ -213,7 +215,16 @@ pub async fn attempt(
       };
     }
 
-    let stage = probe(running).await;
+    let stage = match probe(running).await {
+      Ok(stage) => stage,
+      Err(why) => {
+        return Attempt {
+          outcome: Outcome::Unreadable { why },
+          rounds: round,
+          log,
+        };
+      }
+    };
     let said = act(running, clock, &stage, vision, &mut place).await;
     // Every act the loop makes stands in the log, the one that worked included: the reader of a cleared page
     // is told what moved it, and the reader of a refusal sees each round that did not.
@@ -286,9 +297,9 @@ async fn wait_through(running: &dyn Running, clock: &dyn Clock, ms: u64) -> Watc
   }
 }
 
-async fn probe(running: &dyn Running) -> Stage {
+async fn probe(running: &dyn Running) -> Result<Stage, String> {
   let Ok(found) = running.evaluate(STAGE).await else {
-    return Stage::default();
+    return Ok(Stage::default());
   };
 
   let mut stage = Stage {
@@ -302,19 +313,22 @@ async fn probe(running: &dyn Running) -> Stage {
     let decoded =
       |b64: &Value| b64.as_str().and_then(|one| base64::engine::general_purpose::STANDARD.decode(one).ok());
 
+    let number = |field: &str| {
+      found["slider"][field]
+        .as_f64()
+        .ok_or_else(|| format!("the stage probe's slider carries no number `{field}`"))
+    };
+
     stage.slider = Some(Slider {
-      handle: (
-        found["slider"]["x"].as_f64().unwrap_or(0.0),
-        found["slider"]["y"].as_f64().unwrap_or(0.0),
-      ),
-      board_x: found["slider"]["boardX"].as_f64().unwrap_or(0.0),
-      board_scale: found["slider"]["boardScale"].as_f64().unwrap_or(1.0),
+      handle: (number("x")?, number("y")?),
+      board_x: number("boardX")?,
+      board_scale: number("boardScale")?,
       piece: decoded(&found["slider"]["piece"]),
       background: decoded(&found["slider"]["background"]),
     });
   }
 
-  stage
+  Ok(stage)
 }
 
 fn point(found: &Value) -> Option<(f64, f64)> {
@@ -484,6 +498,9 @@ impl Attempt {
         "attempted over {} round(s) ({done}) and stopped at {at}; the challenge was not solved",
         self.rounds
       ),
+      Outcome::Unreadable { why } => {
+        format!("stopped in round {} ({done}): {why}; the challenge was not solved", self.rounds)
+      }
     }
   }
 }

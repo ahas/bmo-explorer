@@ -523,6 +523,30 @@ async fn a_slider_is_pulled_to_the_gap_the_ported_matcher_reads() {
   assert!(saw.moves >= 14, "the pull is walked: {} moves", saw.moves);
 }
 
+// A slider the probe answers without one of its numbers is refused naming that field, and nothing is pressed.
+#[tokio::test]
+async fn a_slider_missing_a_number_is_refused_naming_the_field() {
+  for field in ["x", "y", "boardX", "boardScale"] {
+    let mut slider = json!({ "x": 40.0, "y": 200.0, "boardX": 0.0, "boardScale": 1.0 });
+
+    slider.as_object_mut().unwrap().remove(field);
+
+    let stage = json!({ "dpr": 1, "boxPoint": null, "slider": slider, "input": null });
+    let script = script(vec![gate()], stage, Clear::Never);
+    let document = read(&script, true, Bounds::default(), None).await.unwrap();
+
+    let ChallengeMark::Remains(tried) = document.challenge else {
+      panic!("a slider without `{field}` was to be refused: {:?}", document.challenge)
+    };
+    let Outcome::Unreadable { why } = &tried.outcome else {
+      panic!("the account names the missing field: {:?}", tried.outcome)
+    };
+    assert!(why.contains(&format!("`{field}`")), "{field}: {why}");
+    assert!(tried.log.is_empty(), "no round was acted on: {:?}", tried.log);
+    assert_eq!(seen(&script).downs, 0, "nothing was pressed");
+  }
+}
+
 // Where the page carries no pictures that could be copied, the round is read off the screen by the vision
 // road, and the gap it names is set onto the board the page showed.
 #[tokio::test]

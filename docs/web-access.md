@@ -66,7 +66,8 @@
 - **Response size:** a response is decompressed and read as a stream up to a byte limit, the rest is
   cancelled, and a cut response is marked as such in the tool result.
 - **Charset:** response text prefers HTTP's `charset`, with the HTML meta declaration as a secondary
-  source, so a non-UTF-8 Korean page is never taken for broken UTF-8.
+  source, so a non-UTF-8 Korean page is never taken for broken UTF-8. The charset, where neither declares one
+  or the one declared is none this reader knows, is UTF-8.
 
 ### Address checks
 
@@ -227,7 +228,8 @@
   - Firefox is `/snap/bin/firefox` and its profiles' folder `snap/firefox/common/.mozilla/firefox` under the
     home folder; `BMO_FIREFOX_PATH` and `BMO_FIREFOX_PROFILES` name others, and an empty
     `BMO_FIREFOX_PROFILES` names none. The profile is the one the folder's `profiles.ini` makes Firefox open
-    by default.
+    by default: the default its installs agree on, else the profile marked default. A folder whose list
+    names neither, a lone unmarked profile included, has no default profile and the read fails saying so.
 - **Nothing after a refusal of Firefox:** where his profile stands, a page the site refuses to his Firefox
   is answered as that refusal, and a Firefox that cannot be started fails the read as it is. Chrome is
   never started on such a machine, on a temporary profile or any other.
@@ -512,6 +514,9 @@
     widget's box, a slider's handle over its board, a field the site asks words in, or nothing at all to act
     on. The probe names those places in the page's own view, and for a slider it also carries the two pictures
     of it, copied through the page where that copy stands untainted.
+  - **A slider the probe answers without one of its numbers is refused:** a slider whose `x`, `y`, `boardX` or
+    `boardScale` is missing stops the loop, and its account names that field; no round acts on a slider that
+    is guessed.
   - **Take the browser's own drag off a slider handle:** where the probe names a handle, that handle is first
     asked not to start the browser's native image drag, and a drag start it still answers, its own or from a
     picture inside it, is cancelled where the handle stands. Without this a plain image handle, which is what
@@ -580,6 +585,11 @@
   recorded as having "bypassed" or "cleared" any protection. The line `CHALLENGE CLEARED` says only that
   the site's own check came to its own end and the retried read answered the page.
 - **Browser failures:** if the browser cannot be started, that is left as a failure as it is.
+
+### A Discourse topic's post
+
+- **A topic's address that names no post number reads from post 1:** the post number, where the address
+  names none, is 1, and a search hit naming no post shows its blurb as `#1`.
 
 ## Search engines
 

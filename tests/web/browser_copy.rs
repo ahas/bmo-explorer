@@ -136,8 +136,11 @@ fn the_default_profile_is_the_one_firefox_opens() {
     ),
     Ok(PathBuf::from("/srv/profiles/b"))
   );
-  // Two profiles, neither marked, name none.
+  // Two profiles, neither marked, name none, and a lone unmarked profile is no default either.
   assert!(listed("[Profile0]\nPath=a\n\n[Profile1]\nPath=b\n").is_err());
+  let lone = listed("[Profile0]\nIsRelative=1\nPath=a.default\n").unwrap_err();
+
+  assert!(lone.ends_with("names no default profile") && lone.contains("profiles.ini"), "{lone}");
 }
 
 #[tokio::test]

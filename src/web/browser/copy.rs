@@ -58,8 +58,8 @@ pub fn left_out(name: &str) -> bool {
 }
 
 /// The profile Firefox opens by default, as the `profiles.ini` in `root` names it: the default profile its
-/// installs agree on, else the profile marked default, else the only profile. A path the list marks relative,
-/// or an install's default no profile lists, stands under `root`.
+/// installs agree on, else the profile marked default; none otherwise, a lone unmarked profile included. A
+/// path the list marks relative, or an install's default no profile lists, stands under `root`.
 pub fn default_profile(root: &Path) -> Result<PathBuf, String> {
   let listed = root.join("profiles.ini");
   let read =
@@ -89,7 +89,6 @@ pub fn default_profile(root: &Path) -> Result<PathBuf, String> {
     _ => profiles
       .iter()
       .find(|(.., marked)| *marked)
-      .or(if profiles.len() == 1 { profiles.first() } else { None })
       .map(|(path, relative, _)| (*path, *relative)),
   };
 
