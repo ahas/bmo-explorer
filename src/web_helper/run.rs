@@ -173,7 +173,7 @@ impl WebRun {
         vision: crate::web::vision::Gateway::open(&data_root)
           .map(|road| Arc::new(road) as Arc<dyn crate::web::vision::Vision>),
       })),
-      branches: Branches::new(),
+      branches: Branches::new().keyed(&data_root),
       research,
     })
   }

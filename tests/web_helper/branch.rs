@@ -7,7 +7,7 @@ use axum::response::IntoResponse;
 use bmo_explorer::web::browser::road::Roads;
 use bmo_explorer::web::pacing::MemoryPacing;
 use bmo_explorer::web::session::{SessionParts, WebSession};
-use bmo_explorer::web_helper::branch::open;
+use bmo_explorer::web_helper::branch::{Branches, IDENTITY_FILE, open};
 use bmo_explorer::web_helper::run::{Research, WebRun};
 use serde_json::{Value, json};
 
@@ -26,6 +26,8 @@ struct Heard {
 // lets go of it.
 enum Answering {
   With(StatusCode, Value),
+  // The status a request under the key is answered with; every other request is answered as completed.
+  RefusingKey(StatusCode),
   Holding,
 }
 
@@ -64,7 +66,7 @@ async fn answered(stand: Arc<Stand>, request: axum::extract::Request) -> axum::r
   stand.heard.lock().unwrap().push(Heard {
     method: method.clone(),
     path: path.clone(),
-    bearer,
+    bearer: bearer.clone(),
     body,
   });
 
@@ -78,6 +80,12 @@ async fn answered(stand: Arc<Stand>, request: axum::extract::Request) -> axum::r
 
   match &stand.answering {
     Answering::With(status, said) => (*status, axum::Json(said.clone())).into_response(),
+    Answering::RefusingKey(status) if bearer.as_deref() == Some("Bearer the-key") => {
+      (*status, axum::Json(json!({ "error": "not under this key" }))).into_response()
+    }
+    Answering::RefusingKey(_) => {
+      axum::Json(json!({ "index": 1, "state": "completed", "notes": "the notes" })).into_response()
+    }
     Answering::Holding => {
       let _let_go = LetGo(stand.clone());
 
@@ -322,4 +330,79 @@ async fn the_reading_s_close_drops_a_waiting_branch() {
   assert!(stand.let_go.load(Ordering::SeqCst), "the research unit saw the request let go of");
   assert_eq!(open(&run, "another angle").await, closing);
   assert_eq!(stand.heard().len(), 1);
+}
+
+// The bearers a stand-in research unit heard from one branch asked by a reading keyed on a data root holding
+// this key, or none, with the answer the run read.
+async fn asked_keyed(
+  answering: Answering,
+  key: Option<&str>,
+  token: Option<&str>,
+) -> (String, Vec<Option<String>>) {
+  let (stand, at) = unit(answering).await;
+  let data_root = tempfile::tempdir().unwrap();
+
+  if let Some(key) = key {
+    let file = data_root.path().join(IDENTITY_FILE);
+
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(file, format!("{key}\n")).unwrap();
+  }
+
+  let mut run = reading(Research {
+    branches_token: token.map(str::to_owned),
+    ..research(Some(&at))
+  });
+
+  run.branches = Branches::new().keyed(data_root.path());
+
+  let answer = open(&run, "an angle").await;
+
+  (answer, stand.heard().into_iter().map(|heard| heard.bearer).collect())
+}
+
+fn bearers(of: &[Option<&str>]) -> Vec<Option<String>> {
+  of.iter().map(|bearer| bearer.map(|token| format!("Bearer {token}"))).collect()
+}
+
+// The key goes first; a 401 or 403 to it is asked once more under the record's token, or bare where the record
+// names none, and that answer stands.
+#[tokio::test]
+async fn a_refused_key_is_asked_once_more_under_the_record_s_token() {
+  for status in [StatusCode::UNAUTHORIZED, StatusCode::FORBIDDEN] {
+    let (answer, heard) =
+      asked_keyed(Answering::RefusingKey(status), Some("the-key"), Some("a-token")).await;
+
+    assert!(answer.starts_with("BRANCH 1 REPORT"), "{answer}");
+    assert_eq!(heard, bearers(&[Some("the-key"), Some("a-token")]));
+  }
+
+  let (answer, heard) =
+    asked_keyed(Answering::RefusingKey(StatusCode::FORBIDDEN), Some("the-key"), None).await;
+
+  assert!(answer.starts_with("BRANCH 1 REPORT"), "{answer}");
+  assert_eq!(heard, bearers(&[Some("the-key"), None]));
+
+  let refusing = Answering::With(StatusCode::FORBIDDEN, json!({ "error": "no" }));
+  let (answer, heard) = asked_keyed(refusing, Some("the-key"), Some("a-token")).await;
+
+  assert!(
+    answer.starts_with("BRANCH FAILED: the research unit answered POST /branches with 403"),
+    "{answer}"
+  );
+  assert_eq!(heard, bearers(&[Some("the-key"), Some("a-token")]));
+}
+
+// An answer that refuses no credential is final under the key, and a data root with no key asks as before.
+#[tokio::test]
+async fn only_a_refused_credential_is_asked_again() {
+  for status in [StatusCode::CONFLICT, StatusCode::NOT_FOUND, StatusCode::INTERNAL_SERVER_ERROR] {
+    let (_, heard) = asked_keyed(Answering::RefusingKey(status), Some("the-key"), Some("a-token")).await;
+
+    assert_eq!(heard, bearers(&[Some("the-key")]), "{status}");
+  }
+
+  let (_, heard) = asked_keyed(Answering::RefusingKey(StatusCode::FORBIDDEN), None, Some("a-token")).await;
+
+  assert_eq!(heard, bearers(&[Some("a-token")]));
 }

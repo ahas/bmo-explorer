@@ -199,7 +199,7 @@ one the tools know in another type, does not read, and the call fails with why. 
 | `run` | integer | The research run's id, which a branch is asked for under |
 | `branchOf` | integer | The run this record is itself a branch of, where it is one: such a record opens no branch |
 | `branchesAt` | URL | The base address of the research unit a branch is asked at; present only on a run allowed branches |
-| `branchesToken` | string | The bearer token the research unit is asked with; never handed on |
+| `branchesToken` | string | The bearer token the research unit is asked with where it refuses explorer's key; never handed on |
 
 ### The research branch
 
@@ -220,12 +220,15 @@ alone, as long as the branch runs.
   - where the reading is closing with its record;
   - where the record names no `run` or no `branchesAt`: the run was not launched with a branch allowance;
   - where the angle is empty.
-- **The branch is asked for once:** `POST /branches` at the record's `branchesAt`, under `Authorization: Bearer`
-  with its `branchesToken`, with a JSON body of `run`, the record's run id, and `angle`, the angle with its
-  surrounding blanks taken off. The request is waited on as long as the branch runs and bounded by nothing here.
-  The research unit holds the run's allowance, seats the branch in the common co-worker pool on the run's own
-  road and carries it until it ends; this repository counts no branch. A call that ends before its branch has
-  — its caller gone — drops the request, which the research unit reads as the caller letting go of its branch.
+- **The branch is asked for once:** `POST /branches` at the record's `branchesAt`, with a JSON body of `run`,
+  the record's run id, and `angle`, the angle with its surrounding blanks taken off. It goes under
+  `Authorization: Bearer` with explorer's identity key, `env/identity/explorer.token` under the data root; a
+  `401` or `403` to the key is asked once more with the record's `branchesToken`, or with no credential where
+  it names none, and that answer stands. Where no key stands it goes with `branchesToken` alone. The request
+  is waited on as long as the branch runs and bounded by nothing here. The research unit holds the run's
+  allowance, seats the branch in the common co-worker pool on the run's own road and carries it until it ends;
+  this repository counts no branch. A call that ends before its branch has — its caller gone — drops the
+  request, which the research unit reads as the caller letting go of its branch.
 - **200 answers how the branch ended:** `index`, the branch's number counted per run from 1; `state`,
   `completed`, `stopped` or `failed`; `notes`, what the branch wrote; and `reason`, why it failed. A `completed`
   branch answers its notes framed as unchecked working notes, between `BRANCH <n> REPORT (working notes from a
@@ -322,9 +325,9 @@ not read.
   `web_fetch` asks the call's own call-back socket which entry the record holds claims an address and calls
   that entry through the same socket (docs/site-contract.md, 「A page a tool claims」).
 - **The research unit a research record names, for a research branch alone** (「The research branch」): at the
-  base address of the record's `branchesAt`, under `Authorization: Bearer` with its `branchesToken`, in JSON, by
-  its `POST /branches` as its own `docs/api.md` states it: a branch of the record's run opened over an angle and
-  answered once it has ended, or refused.
+  base address of the record's `branchesAt`, under explorer's identity key and, where that is refused, the
+  record's `branchesToken`, in JSON, by its `POST /branches` as its own `docs/api.md` states it: a branch of the
+  record's run opened over an angle and answered once it has ended, or refused.
 
   This repository names no such unit of its own: a record without `branchesAt` opens no branch, and nothing
   else here calls one.

@@ -2,6 +2,9 @@
 //! record names, which holds the run's allowance and carries the branch, and its end framed as working notes or
 //! the refusal. The reading's close drops every request still waiting.
 
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::watch;
@@ -20,11 +23,16 @@ const NO_ANGLE: &str = "a branch needs its whole angle written out";
 // The code the research unit refuses a branch under.
 const BRANCH_REFUSED: &str = "branch-refused";
 
+/// Explorer's identity key under the data root, which the deployment makes.
+pub const IDENTITY_FILE: &str = "env/identity/explorer.token";
+
 /// The branches a record's reading asks for: whether the reading is closing, which every request still waiting
 /// is dropped on.
 pub struct Branches {
   client: reqwest::Client,
   closing: watch::Sender<bool>,
+  key_file: Option<PathBuf>,
+  said: AtomicBool,
 }
 
 impl Default for Branches {
@@ -38,7 +46,48 @@ impl Branches {
     Self {
       client: reqwest::Client::new(),
       closing: watch::Sender::new(false),
+      key_file: None,
+      said: AtomicBool::new(false),
     }
+  }
+
+  /// The branches asked under the key the data root holds first, where it holds one.
+  pub fn keyed(mut self, data_root: &Path) -> Self {
+    self.key_file = Some(data_root.join(IDENTITY_FILE));
+    self
+  }
+
+  fn key(&self) -> Option<String> {
+    let read = std::fs::read_to_string(self.key_file.as_deref()?).ok()?;
+
+    Some(read.trim().to_owned()).filter(|key| !key.is_empty())
+  }
+
+  // The request sent under the key and, where the research unit answers 401 or 403, once more under the record's
+  // token, since it may still be a release that knows no key; the second answer stands.
+  async fn sent(
+    &self,
+    request: reqwest::RequestBuilder,
+    token: Option<&str>,
+  ) -> reqwest::Result<reqwest::Response> {
+    let under_token = |request: reqwest::RequestBuilder| match token {
+      Some(token) => request.bearer_auth(token),
+      None => request,
+    };
+    let (Some(key), Some(again)) = (self.key(), request.try_clone()) else {
+      return under_token(request).send().await;
+    };
+    let answer = request.bearer_auth(key).send().await?;
+
+    if !matches!(answer.status().as_u16(), 401 | 403) {
+      return Ok(answer);
+    }
+
+    if !self.said.swap(true, Ordering::Relaxed) {
+      eprintln!("explorer: the research unit refused the key; asked again without it");
+    }
+
+    under_token(again).send().await
   }
 
   /// Every request still waiting dropped, as the reading closes with its record. No branch is asked for after it.
@@ -107,17 +156,14 @@ pub async fn open(run: &WebRun, angle: &str) -> String {
     return refused(NO_ANGLE);
   }
 
-  let mut request = branches
+  let request = branches
     .client
     .post(format!("{at}/branches"))
     .json(&json!({ "run": id, "angle": angle }));
-
-  if let Some(token) = &research.branches_token {
-    request = request.bearer_auth(token);
-  }
+  let sent = branches.sent(request, research.branches_token.as_deref());
 
   tokio::select! {
-    answer = asked(request) => answer,
+    answer = asked(sent) => answer,
     _ = closing.wait_for(|closing| *closing) => refused(CLOSING),
   }
 }
@@ -144,8 +190,8 @@ struct BranchEnd {
 }
 
 // The branch asked for, and its end or the refusal framed as the run reads it.
-async fn asked(request: reqwest::RequestBuilder) -> String {
-  let answered = match request.send().await {
+async fn asked(sent: impl Future<Output = reqwest::Result<reqwest::Response>>) -> String {
+  let answered = match sent.await {
     Ok(answered) => answered,
     Err(why) => return unanswered(&format!("the research unit could not be asked POST /branches: {why}")),
   };
