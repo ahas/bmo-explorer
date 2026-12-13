@@ -58,7 +58,7 @@ pub struct Research {
   pub branch_of: Option<i64>,
   /// The base address of the research unit a branch is asked at.
   pub branches_at: Option<String>,
-  /// The bearer token the research unit is asked with.
+  /// The bearer token the research unit is asked with where it refuses the unit's key or no key is held.
   pub branches_token: Option<String>,
 }
 
