@@ -220,11 +220,9 @@ impl ExplorerServer {
 }
 
 fn listed(tool: &ExplorerTool) -> Tool {
-  let mut generator = generator("/$defs");
-  let input = tool.input(&mut generator);
-  let output = tool.output(&mut generator);
-  let definitions = generator.take_definitions(true);
-  let mut listed = Tool::new(tool.name, tool.description, standing_alone(input, &definitions));
+  let input = generated(|generator| tool.input(generator));
+  let output = generated(|generator| tool.output(generator));
+  let mut listed = Tool::new(tool.name, tool.description, input);
   // Each reads the web and changes nothing on this machine, which lets a harness send a turn's calls side by
   // side.
   let mut annotations = ToolAnnotations::default();
@@ -232,9 +230,18 @@ fn listed(tool: &ExplorerTool) -> Tool {
   annotations.read_only_hint = Some(true);
   annotations.destructive_hint = Some(false);
   annotations.open_world_hint = Some(true);
-  listed.output_schema = Some(Arc::new(standing_alone(output, &definitions)));
+  listed.output_schema = Some(Arc::new(output));
   listed.annotations = Some(annotations);
   listed
+}
+
+/// The schema `make` writes, standing on its own with only the definitions it refers to.
+fn generated(make: impl FnOnce(&mut SchemaGenerator) -> Schema) -> JsonObject {
+  let mut generator = generator("/$defs");
+  let schema = make(&mut generator);
+  let definitions = generator.take_definitions(true);
+
+  standing_alone(schema, &definitions)
 }
 
 /// A schema made to stand on its own: an object at its root, with every definition it refers to beside it.

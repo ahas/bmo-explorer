@@ -11,6 +11,40 @@ use tokio::process::Command;
 /// How long the server may take over everything it is asked here.
 const BOUND: Duration = Duration::from_secs(30);
 
+fn collect_references(value: &Value, found: &mut Vec<String>) {
+  match value {
+    Value::Object(object) => {
+      if let Some(Value::String(reference)) = object.get("$ref") {
+        found.push(reference.clone());
+      }
+      object.values().for_each(|value| collect_references(value, found));
+    }
+    Value::Array(values) => values.iter().for_each(|value| collect_references(value, found)),
+    _ => {}
+  }
+}
+
+/// The names under `$defs` are exactly those a `$ref` outside `$defs` reaches, directly or through other definitions.
+fn assert_definitions_used(tool: &Value, side: &str, schema: &Value) {
+  let definitions = schema["$defs"].as_object().cloned().unwrap_or_default();
+  let mut outside = schema.clone();
+  outside.as_object_mut().expect("an object").remove("$defs");
+  let mut pending = Vec::new();
+  collect_references(&outside, &mut pending);
+  let mut reached = std::collections::BTreeSet::new();
+  while let Some(reference) = pending.pop() {
+    let name = reference
+      .strip_prefix("#/$defs/")
+      .unwrap_or_else(|| panic!("{tool} {side}: {reference} stays within $defs"));
+    assert!(definitions.contains_key(name), "{tool} {side}: {reference} has no definition");
+    if reached.insert(name.to_owned()) {
+      collect_references(&definitions[name], &mut pending);
+    }
+  }
+  let defined: std::collections::BTreeSet<String> = definitions.keys().cloned().collect();
+  assert_eq!(defined, reached, "{tool} {side}: definitions defined and definitions reached differ");
+}
+
 #[tokio::test]
 async fn the_server_starts_lists_the_seven_tools_and_answers_a_refusal_in_the_error_shape() {
   let root = tempfile::tempdir().unwrap();
@@ -90,6 +124,11 @@ async fn the_server_starts_lists_the_seven_tools_and_answers_a_refusal_in_the_er
       "explorer_search_engines",
     ]
   );
+  for tool in answers[1]["result"]["tools"].as_array().unwrap() {
+    for side in ["inputSchema", "outputSchema"] {
+      assert_definitions_used(&tool["name"], side, &tool[side]);
+    }
+  }
   assert_eq!(refusal(&answers[2])["code"], "unsafe-address");
   assert_eq!(refusal(&answers[3])["code"], "bad-request");
   assert!(ended.unwrap().success());
