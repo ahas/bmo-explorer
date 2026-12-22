@@ -1,8 +1,8 @@
 //! `web_fetch`, the web namespace's page reading (docs/web-access.md): a page a site tool the record holds
 //! claims answered by that tool through the host, and every other page read by the record's web helper.
 
-use crate::tool::protocol::{CallBack, Sockets};
-use crate::tool::{Answer, Content, Hints, Served, Session, Tool};
+use crate::tool::protocol::CallBack;
+use crate::tool::{Answer, Content, Served, Session, Tool};
 use crate::web_helper::asked::{WebAsked, ask};
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -31,16 +31,6 @@ pub struct WebFetch;
 impl Tool for WebFetch {
   const NAME: &'static str = "web_fetch";
   const NAMESPACE: &'static str = "web";
-  const TITLE: Option<&'static str> = Some("Web fetch");
-  const DESCRIPTION: &'static str = "Reads one web page and returns its own text in slices, a PDF as its text, through a real browser after a block.";
-  // It changes nothing on this machine and says so, which lets Claude Code send a turn's fetches side by side.
-  const HINTS: Hints = Hints {
-    read_only: true,
-    destructive: false,
-    idempotent: None,
-    open_world: true,
-  };
-  const CAPABILITIES: &'static [&'static str] = &["web.read"];
 
   type Input = FetchInput;
 
@@ -67,7 +57,7 @@ impl Tool for WebFetch {
 /// The answer of the entry the record holds that claims the address, headed with its name, or none where no
 /// entry claims it; the host not answering the claim leaves the page to the plain reading.
 async fn claimed(session: &Session, input: &FetchInput) -> Option<Answer> {
-  let sockets = Sockets::of(session);
+  let sockets = &session.sockets;
   let claim = CallBack::Claim {
     address: input.url.clone(),
   };

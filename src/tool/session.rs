@@ -7,6 +7,8 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::tool::protocol::Sockets;
+
 /// The variable naming the data root the record's tools read.
 pub const DATA_ROOT_VARIABLE: &str = "BMO_DATA_DIR";
 
@@ -41,10 +43,9 @@ pub struct Session {
   pub expires_at: Option<u64>,
   /// When it was issued, in epoch milliseconds.
   pub created_at: u64,
-  /// What the session's tools keep for it while its record stands, ended when the record goes; never written
-  /// down.
+  /// The sockets the call under this record was handed; never part of the record as written.
   #[serde(skip)]
-  pub kept: crate::tool::kept::Keeping,
+  pub sockets: Sockets,
 }
 
 /// One resource a session may act on.
@@ -54,11 +55,6 @@ pub struct Grant {
 }
 
 impl Session {
-  /// Whether the session holds every capability of these names.
-  pub fn holds<S: AsRef<str>>(&self, wanted: &[S]) -> bool {
-    wanted.iter().all(|one| self.capabilities.contains(one.as_ref()))
-  }
-
   /// One variable of the call's environment: the record's own, or the process's where the record names none,
   /// which is where the host's passed variables and the record's variables file reach a call.
   pub fn variable(&self, name: &str) -> Option<String> {

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use bmo_explorer::tool::protocol::{Asked, CallBack, Handed, Sockets, answer_call, answer_read};
-use bmo_explorer::tool::{Answer, Hints, Pending, Resources, Session, Tool};
+use bmo_explorer::tool::{Answer, Session, Tool};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -18,15 +18,8 @@ struct ShoutInput {
 impl Tool for Shout {
   const NAME: &'static str = "shout";
   const NAMESPACE: &'static str = "worker";
-  const DESCRIPTION: &'static str = "Says the text louder.";
-  const HINTS: Hints = Hints::READ_ONLY;
-  const CAPABILITIES: &'static [&'static str] = &["graph.read"];
 
   type Input = ShoutInput;
-
-  fn claim(address: &str) -> Option<Value> {
-    address.strip_prefix("https://shout.test").map(|path| json!({ "text": path }))
-  }
 
   async fn call(&self, session: &Session, input: ShoutInput) -> Answer {
     Answer::text(format!("{}:{}", session.holder_name, input.text.to_uppercase()))
@@ -82,14 +75,11 @@ struct AskInput {
 impl Tool for Ask {
   const NAME: &'static str = "ask";
   const NAMESPACE: &'static str = "worker";
-  const DESCRIPTION: &'static str = "Asks the host back.";
-  const HINTS: Hints = Hints::READ_ONLY;
-  const CAPABILITIES: &'static [&'static str] = &["graph.read"];
 
   type Input = AskInput;
 
   async fn call(&self, session: &Session, input: AskInput) -> Answer {
-    let sockets = Sockets::of(session);
+    let sockets: &Sockets = &session.sockets;
 
     match sockets
       .call_back(&CallBack::Claim {
@@ -150,13 +140,13 @@ async fn a_call_read_from_its_input_is_answered_on_its_output_as_a_tool_result()
   };
   let mut written = Vec::new();
 
-  answer_read(&[&Shout], None, asked(json!({ "text": "a" })).as_slice(), &mut written)
+  answer_read(&[&Shout], asked(json!({ "text": "a" })).as_slice(), &mut written)
     .await
     .unwrap();
   assert_eq!(serde_json::from_slice::<Answer>(&written).unwrap(), Answer::text("worker:A"));
 
   written.clear();
-  answer_read(&[&Shout], None, asked(json!({ "words": "a" })).as_slice(), &mut written)
+  answer_read(&[&Shout], asked(json!({ "words": "a" })).as_slice(), &mut written)
     .await
     .unwrap();
   assert!(
@@ -167,85 +157,9 @@ async fn a_call_read_from_its_input_is_answered_on_its_output_as_a_tool_result()
   );
 
   assert!(
-    answer_read(&[&Shout], None, b"{".as_slice(), &mut written)
+    answer_read(&[&Shout], b"{".as_slice(), &mut written)
       .await
       .unwrap_err()
       .contains("does not read")
-  );
-}
-
-#[tokio::test]
-async fn a_claim_request_is_answered_with_the_arguments_the_entry_reads_the_address_with() {
-  let claimed = |entry: &str, address: &str| {
-    let asked =
-      serde_json::to_vec(&handed(json!({ "kind": "claim", "entry": entry, "address": address }))).unwrap();
-
-    async move {
-      let mut written = Vec::new();
-
-      answer_read(&[&Shout], None, asked.as_slice(), &mut written).await.unwrap();
-      serde_json::from_slice::<Value>(&written).unwrap()
-    }
-  };
-
-  assert_eq!(
-    claimed("worker/shout", "https://shout.test/hey").await,
-    json!({ "arguments": { "text": "/hey" } })
-  );
-  assert_eq!(claimed("worker/shout", "https://other.test/").await, json!({ "arguments": null }));
-  assert_eq!(claimed("worker/whisper", "https://shout.test/").await, json!({ "arguments": null }));
-}
-
-// One document, `paper://one`, read as the holder of the session that reads it.
-struct Papers;
-
-impl Resources for Papers {
-  fn list<'a>(&'a self, _: &'a Session) -> Pending<'a, Vec<Value>> {
-    Box::pin(async { vec![json!({ "uri": "paper://one", "name": "one" })] })
-  }
-
-  fn read<'a>(&'a self, session: &'a Session, uri: &'a str) -> Pending<'a, Result<Value, String>> {
-    Box::pin(async move {
-      match uri {
-        "paper://one" => Ok(json!({ "contents": [{ "uri": uri, "text": session.holder_name }] })),
-        _ => Err(format!("no paper {uri}")),
-      }
-    })
-  }
-}
-
-#[tokio::test]
-async fn a_resource_request_is_answered_by_the_resources_the_executable_serves_and_a_refused_read_says_why()
-{
-  let asked = |resources: Option<&'static dyn Resources>, asked: Value| async move {
-    let mut written = Vec::new();
-
-    answer_read(
-      &[&Shout],
-      resources,
-      serde_json::to_vec(&handed(asked)).unwrap().as_slice(),
-      &mut written,
-    )
-    .await
-    .unwrap();
-    serde_json::from_slice::<Value>(&written).unwrap()
-  };
-
-  assert_eq!(
-    asked(Some(&Papers), json!({ "kind": "resources_list" })).await,
-    json!({ "resources": [{ "uri": "paper://one", "name": "one" }] })
-  );
-  assert_eq!(
-    asked(Some(&Papers), json!({ "kind": "resources_read", "uri": "paper://one" })).await,
-    json!({ "contents": [{ "uri": "paper://one", "text": "worker" }] })
-  );
-  assert_eq!(
-    asked(Some(&Papers), json!({ "kind": "resources_read", "uri": "paper://two" })).await,
-    json!({ "error": "no paper paper://two" })
-  );
-  assert_eq!(asked(None, json!({ "kind": "resources_list" })).await, json!({ "resources": [] }));
-  assert_eq!(
-    asked(None, json!({ "kind": "resources_read", "uri": "paper://one" })).await,
-    json!({ "error": "this executable serves no resources" })
   );
 }

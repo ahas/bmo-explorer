@@ -19,8 +19,6 @@ fn a_record_reads_as_the_tool_host_hands_it() {
   }))
   .unwrap();
 
-  assert!(record.holds(&["web.read", "web.images"]));
-  assert!(!record.holds(&["web.read", "web.branches"]));
   assert_eq!(
     record.grants,
     [Grant {

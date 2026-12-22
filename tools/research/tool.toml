@@ -2,6 +2,8 @@
 # helper (docs/api.md, 「The research branch」). Its call waits as long as the branch runs, and the tool host ends
 # it only when it answers or its caller goes away. The repository's tools test holds the entry here to the tool
 # answering it.
+# It is marked read_only since Claude Code sends the calls of a tool side by side only then: otherwise a turn's
+# branches would run in series however many places the pool has free.
 
 [tool]
 name = "research"

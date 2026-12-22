@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::tool::protocol::{Sockets, ask_line};
+use crate::tool::protocol::ask_line;
 use crate::tool::{Answer, Session};
 use crate::web::WebResult;
 use serde::{Deserialize, Serialize};
@@ -86,9 +86,7 @@ pub enum WebAsked {
 
 /// What the record's web helper answers to this, or why it could not be asked.
 pub async fn ask(session: &Session, asked: &WebAsked) -> Answer {
-  let sockets = Sockets::of(session);
-
-  match sockets.helper(HELPER) {
+  match session.sockets.helper(HELPER) {
     Ok(socket) => ask_line(socket, asked).await.unwrap_or_else(Answer::failure),
     Err(why) => Answer::failure(why),
   }

@@ -1,10 +1,9 @@
 use std::path::Path;
 
 use bmo_explorer::store;
-use bmo_explorer::tool::manifest::Manifest;
 use bmo_explorer::tool::{Answer, DATA_ROOT_VARIABLE, Served, Session};
 use bmo_explorer::tools::explorer::{
-  EnginesOutput, FetchPage, FetchRaster, Paced, PreviewLink, SearchEngines, TOOLS,
+  EnginesOutput, FetchPage, FetchRaster, Paced, PreviewLink, SearchEngines,
 };
 use bmo_explorer::web::pacing::{EngineHealth, EngineState, Pacing, StorePacing};
 use bmo_explorer::web::search::roster::ROSTER;
@@ -16,15 +15,6 @@ fn session(data_root: &Path) -> Session {
     variables: [(DATA_ROOT_VARIABLE.to_owned(), data_root.display().to_string())].into(),
     ..Default::default()
   }
-}
-
-#[test]
-fn the_manifest_declares_every_entry_as_its_tool_does() {
-  let manifest =
-    Manifest::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/explorer"), "explorer").unwrap();
-
-  assert_eq!(manifest.differences(TOOLS), Vec::<String>::new());
-  assert!(manifest.entries.iter().all(|entry| entry.system), "every entry is for the system alone");
 }
 
 #[tokio::test]

@@ -1,4 +1,4 @@
-//! What a tool declares about itself, and the one shape the host serves every tool through.
+//! What a tool is to its executable, and the one shape every tool is called through.
 
 use std::future::Future;
 use std::pin::Pin;
@@ -10,90 +10,12 @@ use serde_json::Value;
 use crate::tool::answer::{Answer, CallError};
 use crate::tool::session::Session;
 
-/// The protocol's hints about a tool. A read-only tool is one the CLIs send side by side with others.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Hints {
-  pub read_only: bool,
-  pub destructive: bool,
-  /// Whether calling it twice with the same arguments does what calling it once does; unsaid where
-  /// the tool says nothing.
-  pub idempotent: Option<bool>,
-  pub open_world: bool,
-}
-
-impl Hints {
-  /// A tool that reads what this machine holds and changes nothing.
-  pub const READ_ONLY: Self = Self {
-    read_only: true,
-    destructive: false,
-    idempotent: None,
-    open_world: false,
-  };
-}
-
-/// A smaller form of a tool shown where a session holds a role's bundle and not the tool's whole
-/// capabilities: the bundle's capability, the arguments of the tool's own schema it shows, and those it
-/// must give where they differ from the schema's own (the tool host's docs/mcp-host.md, 「Namespaces and capabilities」).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Bundle {
-  pub capability: &'static str,
-  pub shown: &'static [&'static str],
-  pub required: Option<&'static [&'static str]>,
-}
-
-/// The form of a tool a session holds: the whole of it, or its bundle's narrower form.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Held {
-  Whole,
-  Bundle,
-}
-
-/// A schema narrowed to a bundle's form: the arguments it shows alone, requiring those it names, or else
-/// those of the whole schema it still shows.
-pub fn narrowed<S: AsRef<str>>(mut schema: Value, shown: &[S], required: Option<&[S]>) -> Value {
-  let shows = |name: &str| shown.iter().any(|one| one.as_ref() == name);
-
-  if let Some(Value::Object(properties)) = schema.get_mut("properties") {
-    properties.retain(|name, _| shows(name));
-  }
-
-  let required: Vec<Value> = match required {
-    Some(named) => named.iter().map(|name| Value::from(name.as_ref())).collect(),
-    None => schema["required"]
-      .as_array()
-      .into_iter()
-      .flatten()
-      .filter(|name| name.as_str().is_some_and(shows))
-      .cloned()
-      .collect(),
-  };
-
-  schema["required"] = Value::Array(required);
-  schema
-}
-
-/// A tool, as its author writes it: everything it is, declared beside the one thing it does.
+/// A tool, as its author writes it.
 pub trait Tool: Send + Sync + 'static {
   /// The name the CLI calls it by within its namespace.
   const NAME: &'static str;
   /// The namespace it is shown under, as its manifest declares it.
   const NAMESPACE: &'static str;
-  /// A short human title, where the tool has one.
-  const TITLE: Option<&'static str> = None;
-  /// What it answers, and nothing about when to reach for it: every description stands in the fixed
-  /// prompt of every session shown it.
-  const DESCRIPTION: &'static str;
-  const HINTS: Hints;
-  /// What a session must hold to be shown it, as its manifest declares it; at least one.
-  const CAPABILITIES: &'static [&'static str];
-  /// The resource a session's grants must hold for a call of it to run, for a tool that acts (the tool
-  /// host's docs/api.md, 「The session record」).
-  const GRANT: Option<&'static str> = None;
-  /// The narrower form a role's bundle holds it in, where one does; such a form acts under no grant.
-  const BUNDLE: Option<Bundle> = None;
-  /// Whether it is for the system alone: never shown to a session, and reached through the host's control
-  /// socket or another tool's call-back socket.
-  const SYSTEM: bool = false;
 
   /// Its arguments, whose JSON schema is the tool's input schema.
   type Input: DeserializeOwned + JsonSchema + Send;
@@ -103,59 +25,19 @@ pub trait Tool: Send + Sync + 'static {
     None
   }
 
-  /// Its arguments for a page address it reads better than a plain fetch does, where it claims the address.
-  fn claim(_address: &str) -> Option<Value> {
-    None
-  }
-
   fn call(&self, session: &Session, input: Self::Input) -> impl Future<Output = Answer> + Send;
 }
 
-/// A future a served tool or resource answers with.
-pub type Pending<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
-
 /// The future a served call is.
-pub type Call<'a> = Pending<'a, Result<Answer, CallError>>;
+pub type Call<'a> = Pin<Box<dyn Future<Output = Result<Answer, CallError>> + Send + 'a>>;
 
-/// A tool as the host serves it, whatever its input type: every [`Tool`] is one.
+/// A tool as it is served, whatever its input type: every [`Tool`] is one.
 pub trait Served: Send + Sync {
   fn name(&self) -> &'static str;
   fn namespace(&self) -> &'static str;
-  fn title(&self) -> Option<&'static str>;
-  fn description(&self) -> &'static str;
-  fn hints(&self) -> Hints;
-  fn capabilities(&self) -> &'static [&'static str];
-  fn grant(&self) -> Option<&'static str>;
-  fn bundle(&self) -> Option<Bundle>;
-  fn system(&self) -> bool;
-  /// Its arguments for a page address it claims, where it claims the address.
-  fn claim(&self, address: &str) -> Option<Value>;
   /// The JSON schema of its arguments.
   fn input_schema(&self) -> Value;
   fn output_schema(&self) -> Option<Value>;
-
-  /// The form a session holds it in: whole where the session holds its every capability, its bundle's where
-  /// it holds that bundle alone, and none otherwise or for a tool for the system alone.
-  fn held(&self, session: &Session) -> Option<Held> {
-    if self.system() {
-      return None;
-    }
-
-    if session.holds(self.capabilities()) {
-      return Some(Held::Whole);
-    }
-
-    self.bundle().filter(|bundle| session.holds(&[bundle.capability])).map(|_| Held::Bundle)
-  }
-
-  /// The JSON schema of its arguments in the form held: a bundle's shows its own arguments alone, and
-  /// requires those it names, or else those of the whole schema it still shows.
-  fn schema_held(&self, held: Held) -> Value {
-    match (held, self.bundle()) {
-      (Held::Bundle, Some(bundle)) => narrowed(self.input_schema(), bundle.shown, bundle.required),
-      _ => self.input_schema(),
-    }
-  }
   /// The call, with its arguments as the protocol handed them; absent arguments are an empty object.
   fn call<'a>(&'a self, session: &'a Session, arguments: Value) -> Call<'a>;
 }
@@ -167,38 +49,6 @@ impl<T: Tool> Served for T {
 
   fn namespace(&self) -> &'static str {
     T::NAMESPACE
-  }
-
-  fn title(&self) -> Option<&'static str> {
-    T::TITLE
-  }
-
-  fn description(&self) -> &'static str {
-    T::DESCRIPTION
-  }
-
-  fn hints(&self) -> Hints {
-    T::HINTS
-  }
-
-  fn capabilities(&self) -> &'static [&'static str] {
-    T::CAPABILITIES
-  }
-
-  fn grant(&self) -> Option<&'static str> {
-    T::GRANT
-  }
-
-  fn bundle(&self) -> Option<Bundle> {
-    T::BUNDLE
-  }
-
-  fn system(&self) -> bool {
-    T::SYSTEM
-  }
-
-  fn claim(&self, address: &str) -> Option<Value> {
-    T::claim(address)
   }
 
   fn output_schema(&self) -> Option<Value> {

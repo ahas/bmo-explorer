@@ -2,7 +2,6 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use bmo_explorer::tool::manifest::Manifest;
 use bmo_explorer::tool::protocol::Sockets;
 use bmo_explorer::tool::{Answer, Served, Session};
 use serde_json::{Value, json};
@@ -34,29 +33,21 @@ fn helper(socket: &Path) -> Arc<Mutex<Vec<Value>>> {
   heard
 }
 
-#[test]
-fn the_manifest_declares_the_entry_as_its_tool_does() {
-  let manifest =
-    Manifest::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/research"), "research").unwrap();
-
-  assert_eq!(manifest.differences(bmo_explorer::tools::research::TOOLS), Vec::<String>::new());
-}
-
 #[tokio::test]
 async fn a_call_asks_the_record_s_web_helper_for_one_branch_over_its_angle() {
   let dir = tempfile::tempdir().unwrap();
   let socket = dir.path().join("web.sock");
   let heard = helper(&socket);
-  let session = Session {
+  let mut session = Session {
     holder_name: "search".into(),
     capabilities: ["web.branches".to_owned()].into(),
     ..Default::default()
   };
 
-  session.kept.get_or_keep(|| Sockets {
+  session.sockets = Sockets {
     callback: None,
     shared: BTreeMap::from([("web".to_owned(), socket)]),
-  });
+  };
 
   let answer = Research.call(&session, json!({ "angle": "what to find out" })).await.unwrap();
 

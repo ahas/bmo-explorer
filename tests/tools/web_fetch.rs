@@ -2,7 +2,6 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use bmo_explorer::tool::manifest::Manifest;
 use bmo_explorer::tool::protocol::Sockets;
 use bmo_explorer::tool::{Answer, Session};
 use serde_json::{Value, json};
@@ -63,7 +62,7 @@ fn helper(asked: &Value) -> Value {
 fn session(dir: &Path) -> (Session, Heard, Heard) {
   let callback = dir.join("callback.sock");
   let web = dir.join("web.sock");
-  let session = Session {
+  let mut session = Session {
     holder_name: "search".into(),
     capabilities: ["web.read".to_owned()].into(),
     ..Default::default()
@@ -71,24 +70,16 @@ fn session(dir: &Path) -> (Session, Heard, Heard) {
   let host_heard = stand_in(&callback, host);
   let helper_heard = stand_in(&web, helper);
 
-  session.kept.get_or_keep(|| Sockets {
+  session.sockets = Sockets {
     callback: Some(callback),
     shared: BTreeMap::from([("web".to_owned(), web)]),
-  });
+  };
 
   (session, host_heard, helper_heard)
 }
 
 async fn fetched(session: &Session, arguments: Value) -> String {
   bmo_explorer::tool::Served::call(&WebFetch, session, arguments).await.unwrap().plain()
-}
-
-#[test]
-fn the_manifest_declares_the_entry_as_its_tool_does() {
-  let manifest =
-    Manifest::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/web_fetch"), "web_fetch").unwrap();
-
-  assert_eq!(manifest.differences(bmo_explorer::tools::web_fetch::TOOLS), Vec::<String>::new());
 }
 
 // A page a site tool claims is answered by that tool through the host, headed with its name, the slice asked

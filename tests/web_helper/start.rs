@@ -48,7 +48,7 @@ async fn fetched(root: &Path, session: &Value) -> Result<Answer, String> {
   let call = async {
     let mut written = Vec::new();
 
-    answer_read(web_fetch::TOOLS, None, called.as_bytes(), &mut written).await?;
+    answer_read(web_fetch::TOOLS, called.as_bytes(), &mut written).await?;
     let _ = end.send(());
     serde_json::from_slice(&written).map_err(|why| why.to_string())
   };

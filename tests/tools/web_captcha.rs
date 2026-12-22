@@ -3,7 +3,6 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use bmo_explorer::tool::Session;
-use bmo_explorer::tool::manifest::Manifest;
 use bmo_explorer::tool::protocol::Sockets;
 use bmo_explorer::tool::{Answer, Served};
 use serde_json::{Value, json};
@@ -38,31 +37,22 @@ fn helper(socket: &Path, said: fn(&Value) -> Value) -> Heard {
 }
 
 fn session(socket: &Path) -> Session {
-  let session = Session {
+  let mut session = Session {
     holder_name: "search".into(),
     capabilities: ["web.read".to_owned()].into(),
     ..Default::default()
   };
 
-  session.kept.get_or_keep(|| Sockets {
+  session.sockets = Sockets {
     callback: None,
     shared: BTreeMap::from([("web".to_owned(), socket.to_path_buf())]),
-  });
+  };
 
   session
 }
 
 async fn called(session: &Session, arguments: Value) -> Answer {
   WebCaptcha.call(session, arguments).await.unwrap()
-}
-
-#[test]
-fn the_manifest_declares_the_entry_as_its_tool_does() {
-  let manifest =
-    Manifest::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/web_captcha"), "web_captcha")
-      .unwrap();
-
-  assert_eq!(manifest.differences(bmo_explorer::tools::web_captcha::TOOLS), Vec::<String>::new());
 }
 
 // The entry asks the record's web helper for the forcing read and answers with what the helper said, the

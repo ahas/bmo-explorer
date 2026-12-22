@@ -13,7 +13,7 @@ use crate::client::{
   ImageSearchOutput, Licence, LinkPreview, Picture, engine_standing, is_markup, link_preview, page_head,
 };
 use crate::store;
-use crate::tool::{Answer, Content, Hints, Served, Session, Tool};
+use crate::tool::{Answer, Content, Served, Session, Tool};
 use crate::web::address::Check;
 use crate::web::client::{decode, network};
 use crate::web::jar::StoredCookie;
@@ -25,14 +25,6 @@ use crate::web::search::{
 
 /// Every entry the executable answers, as its manifest declares them.
 pub const TOOLS: &[&dyn Served] = &[&FetchRaster, &FetchPage, &PreviewLink, &SearchEngines, &SearchImages];
-
-// Each reads the web and changes nothing on this machine.
-const READS: Hints = Hints {
-  read_only: true,
-  destructive: false,
-  idempotent: None,
-  open_world: true,
-};
 
 /// The store's pacing with its keys under one name, so the requests of one run's reading are paced together and
 /// apart from every other's, across the processes its calls run in.
@@ -155,11 +147,6 @@ pub struct FetchRaster;
 impl Tool for FetchRaster {
   const NAME: &'static str = "fetch_raster";
   const NAMESPACE: &'static str = "explorer";
-  const DESCRIPTION: &'static str =
-    "Fetches the raster picture at an address, as served or cut to a square JPEG.";
-  const HINTS: Hints = READS;
-  const CAPABILITIES: &'static [&'static str] = &[];
-  const SYSTEM: bool = true;
 
   type Input = RasterInput;
 
@@ -218,10 +205,6 @@ pub struct FetchPage;
 impl Tool for FetchPage {
   const NAME: &'static str = "fetch_page";
   const NAMESPACE: &'static str = "explorer";
-  const DESCRIPTION: &'static str = "Fetches a page directly and returns its final address, content type and at most 512 KiB of its markup.";
-  const HINTS: Hints = READS;
-  const CAPABILITIES: &'static [&'static str] = &[];
-  const SYSTEM: bool = true;
 
   type Input = PacedInput;
 
@@ -258,11 +241,6 @@ pub struct PreviewLink;
 impl Tool for PreviewLink {
   const NAME: &'static str = "link_preview";
   const NAMESPACE: &'static str = "explorer";
-  const DESCRIPTION: &'static str =
-    "Reads the preview a page's head declares: title, description, site name and picture.";
-  const HINTS: Hints = READS;
-  const CAPABILITIES: &'static [&'static str] = &[];
-  const SYSTEM: bool = true;
 
   type Input = PacedInput;
 
@@ -325,11 +303,6 @@ pub struct SearchEngines;
 impl Tool for SearchEngines {
   const NAME: &'static str = "search_engines";
   const NAMESPACE: &'static str = "explorer";
-  const DESCRIPTION: &'static str =
-    "Lists the search engines with their last-seen state and the rest each kind of refusal costs.";
-  const HINTS: Hints = READS;
-  const CAPABILITIES: &'static [&'static str] = &[];
-  const SYSTEM: bool = true;
 
   type Input = NoInput;
 
@@ -399,10 +372,6 @@ pub struct SearchImages;
 impl Tool for SearchImages {
   const NAME: &'static str = "search_images";
   const NAMESPACE: &'static str = "explorer";
-  const DESCRIPTION: &'static str = "Searches the image engines and returns each picture's address, page, creator, size and licence as fields.";
-  const HINTS: Hints = READS;
-  const CAPABILITIES: &'static [&'static str] = &[];
-  const SYSTEM: bool = true;
 
   type Input = ImageSearchAsk;
 

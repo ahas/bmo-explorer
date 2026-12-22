@@ -1,7 +1,7 @@
 //! `web_search`, the web namespace's search (docs/web-access.md): the search engines asked directly, through
 //! the record's web helper, which holds the refusals the run has met.
 
-use crate::tool::{Answer, Hints, NonEmpty, Served, Session, Tool};
+use crate::tool::{Answer, NonEmpty, Served, Session, Tool};
 use crate::web_helper::asked::{WebAsked, ask};
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -48,17 +48,6 @@ pub struct WebSearch;
 impl Tool for WebSearch {
   const NAME: &'static str = "web_search";
   const NAMESPACE: &'static str = "web";
-  const TITLE: Option<&'static str> = Some("Web search");
-  const DESCRIPTION: &'static str = "Searches the web through the search engines directly and returns each hit's title, URL and snippet, unsummarized.";
-  // It changes nothing on this machine and says so, which lets Claude Code send a turn's searches side by
-  // side.
-  const HINTS: Hints = Hints {
-    read_only: true,
-    destructive: false,
-    idempotent: None,
-    open_world: true,
-  };
-  const CAPABILITIES: &'static [&'static str] = &["web.read"];
 
   type Input = SearchInput;
 

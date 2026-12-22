@@ -64,23 +64,6 @@ impl Answer {
     Self::refusal(format!("ERROR: {reason}"))
   }
 
-  /// Lines, under the ceiling every verb answers under, with what was cut said in the answer itself:
-  /// a tool result is one text, and a caller told nothing would read a short answer as the whole.
-  pub fn lines(lines: &[String], how: &str) -> Self {
-    let capped = crate::tool::ceiling::cap_items(
-      lines,
-      |kept| kept.join("\n"),
-      crate::tool::ceiling::Said::new("lines", how),
-    );
-    let mut said: Vec<&str> = capped.kept.iter().map(String::as_str).collect();
-
-    if let Some(note) = &capped.note {
-      said.push(note);
-    }
-
-    Self::text(said.join("\n"))
-  }
-
   /// The text of every text piece, joined, as a reader of text alone would read the answer.
   pub fn plain(&self) -> String {
     self

@@ -1,4 +1,4 @@
-use bmo_explorer::tool::{Answer, Bundle, CallError, Held, Hints, Served, Session, Tool};
+use bmo_explorer::tool::{Answer, CallError, Served, Session, Tool};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -16,14 +16,6 @@ struct EchoInput {
 impl Tool for Echo {
   const NAME: &'static str = "echo";
   const NAMESPACE: &'static str = "worker";
-  const DESCRIPTION: &'static str = "Says the text back.";
-  const HINTS: Hints = Hints::READ_ONLY;
-  const CAPABILITIES: &'static [&'static str] = &["graph.read"];
-  const BUNDLE: Option<Bundle> = Some(Bundle {
-    capability: "room.chat",
-    shown: &["text"],
-    required: None,
-  });
 
   type Input = EchoInput;
 
@@ -36,20 +28,11 @@ impl Tool for Echo {
   }
 }
 
-fn session(capabilities: &[&str]) -> Session {
+fn session() -> Session {
   Session {
     holder_name: "worker".into(),
-    capabilities: capabilities.iter().map(|one| (*one).to_owned()).collect(),
     ..Default::default()
   }
-}
-
-#[test]
-fn a_session_holds_a_tool_whole_by_its_capabilities_or_in_its_bundle_s_form_by_the_bundle_s() {
-  assert_eq!(Echo.held(&session(&["graph.read"])), Some(Held::Whole));
-  assert_eq!(Echo.held(&session(&["room.chat"])), Some(Held::Bundle));
-  assert_eq!(Echo.held(&session(&["queue.read"])), None);
-  assert_eq!(Echo.schema_held(Held::Bundle)["properties"].as_object().unwrap().len(), 1);
 }
 
 #[test]
@@ -65,7 +48,7 @@ fn the_input_schema_is_derived_from_the_input_type() {
 
 #[tokio::test]
 async fn a_call_reads_its_arguments_into_the_input_and_refuses_what_does_not_fit() {
-  let asked = session(&["graph.read"]);
+  let asked = session();
 
   assert_eq!(
     Served::call(&Echo, &asked, json!({ "text": "ga", "times": 2 })).await,

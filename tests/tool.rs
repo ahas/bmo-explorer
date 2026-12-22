@@ -2,10 +2,7 @@
 //! `bmo_explorer::tool`, read through its public names as a tool reads them.
 
 mod answer;
-mod ceiling;
 mod input;
-mod kept;
-mod manifest;
 mod protocol;
 mod served;
 mod session;

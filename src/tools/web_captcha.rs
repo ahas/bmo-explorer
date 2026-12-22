@@ -2,7 +2,7 @@
 //! real browser from the start, a CAPTCHA or browser challenge met on the way worked as a bounded loop of
 //! rounds, and the answer headed with what the loop came to — all of it asked of the record's web helper.
 
-use crate::tool::{Answer, Hints, Served, Session, Tool};
+use crate::tool::{Answer, Served, Session, Tool};
 use crate::web_helper::asked::{WebAsked, ask};
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -28,16 +28,6 @@ pub struct WebCaptcha;
 impl Tool for WebCaptcha {
   const NAME: &'static str = "web_captcha";
   const NAMESPACE: &'static str = "web";
-  const TITLE: Option<&'static str> = Some("Web captcha");
-  const DESCRIPTION: &'static str = "Reads one page in the real browser from the start, attempting a CAPTCHA or browser challenge met on the way once.";
-  // Like every reading: nothing on this machine changes, and several calls may go side by side.
-  const HINTS: Hints = Hints {
-    read_only: true,
-    destructive: false,
-    idempotent: None,
-    open_world: true,
-  };
-  const CAPABILITIES: &'static [&'static str] = &["web.read"];
 
   type Input = CaptchaInput;
 
