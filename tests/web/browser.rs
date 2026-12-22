@@ -25,7 +25,14 @@ fn chrome_is_launched_off_every_persons_session() {
   assert!(arguments.contains(&"--password-store=basic".to_owned()));
   assert!(arguments.contains(&"--ozone-platform=x11".to_owned()));
   assert!(arguments.contains(&"--user-data-dir=/tmp/bmo-web-chrome-x".to_owned()));
-  assert!(arguments.contains(&"--proxy-server=http://127.0.0.1:4000".to_owned()));
+  // The proxy is its only road, loopback and WebRTC included.
+  for argument in [
+    "--proxy-server=http://127.0.0.1:4000",
+    "--proxy-bypass-list=<-loopback>",
+    "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+  ] {
+    assert!(arguments.contains(&argument.to_owned()), "{argument}");
+  }
   assert_eq!(arguments.last().unwrap(), "about:blank");
   assert_eq!(environment["DISPLAY"], ":9");
   assert_eq!(environment["DBUS_SESSION_BUS_ADDRESS"], "disabled:");

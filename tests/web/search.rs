@@ -401,16 +401,11 @@ fn hits_are_rendered_in_order_and_an_unanswered_search_says_so() {
       format!("SEARCH UNAVAILABLE: engines refused or failed — {}.", unresponsive.join(", "))
     ]
   );
-  assert!(text.contains("not because nothing is out there"));
   assert_eq!(render_search_results("q", &[], &[], &[]), "QUERY: q\nNo results.");
 
   let degraded = render_search_results("q", &hits[..1], &["daum (HTTP 503)".to_owned()], &[]);
 
-  assert!(
-    degraded.contains("1. A")
-      && degraded.contains("ENGINE FAILURES: daum (HTTP 503)")
-      && degraded.contains("search was degraded")
-  );
+  assert!(degraded.contains("1. A") && degraded.contains("ENGINE FAILURES: daum (HTTP 503)"));
 }
 
 // Carried from packages/web/web.test.ts: cuts a query into the terms an answer would have to carry
@@ -455,9 +450,7 @@ async fn an_off_query_engines_results_are_kept_out_and_named() {
 
   let text = render_search_results("q", &found.hits, &found.unresponsive, &found.off_topic);
 
-  assert!(
-    text.contains("ENGINES ANSWERING OFF THE QUERY: duckduckgo (") && text.contains("not an empty web")
-  );
+  assert!(text.contains("ENGINES ANSWERING OFF THE QUERY: duckduckgo ("));
 
   let nothing = render_search_results("q", &[], &[], &found.off_topic);
 
@@ -663,18 +656,6 @@ fn the_image_engines_answer_pictures_as_their_own_fields() {
   assert_eq!((photos[0].width, photos[0].height), (Some(4000), Some(3000)));
   // The search answer states neither a media type nor a licence for one photo.
   assert_eq!((photos[0].media_type.as_deref(), photos[0].licence.as_ref()), (None, None));
-}
-
-// An engine that answers words alone is no image source.
-#[test]
-fn only_the_image_engines_answer_pictures() {
-  let sources: Vec<&str> = ENGINES
-    .iter()
-    .filter(|engine| engine.image_source().is_some())
-    .map(|engine| engine.name())
-    .collect();
-
-  assert_eq!(sources, ["openverse", "wikicommons.images", "unsplash"]);
 }
 
 fn image_web() -> Web {

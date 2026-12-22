@@ -169,19 +169,6 @@ async fn a_request_it_cannot_read_is_answered_with_a_refusal() {
   assert!(ask(proxy.port, "NOT A REQUEST\r\n\r\n").await.starts_with("HTTP/1.1 400"));
 }
 
-// Carried from packages/web/pinned-proxy.test.ts: tells Chrome to send everything through it, loopback included
-#[test]
-fn chrome_is_told_the_proxy_is_its_only_road() {
-  assert_eq!(
-    chrome_arguments(9),
-    [
-      "--proxy-server=http://127.0.0.1:9",
-      "--proxy-bypass-list=<-loopback>",
-      "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"
-    ]
-  );
-}
-
 #[tokio::test]
 async fn a_plain_request_is_carried_by_the_road_out() {
   let origin = origin().await;

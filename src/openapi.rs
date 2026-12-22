@@ -20,7 +20,7 @@ const DESCRIPTION: &str = "Web reading: the search engines asked directly, a pag
   not-markup, too-large, upstream-failed and failed.";
 
 /// The document as JSON.
-pub fn openapi() -> Value {
+fn openapi() -> Value {
   let mut generator = generator(SCHEMAS);
 
   // Every failure is answered in this shape, so it stands among the schemas whether a tool names it or not.

@@ -4,6 +4,7 @@
 mod explorer;
 mod manifest;
 mod research;
+mod testing;
 mod web_captcha;
 mod web_fetch;
 mod web_search;

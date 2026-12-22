@@ -23,7 +23,6 @@ mod pacing;
 mod pdf;
 mod picture;
 mod picture_raster;
-mod roster;
 mod search;
 mod session;
 mod slice;

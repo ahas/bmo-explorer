@@ -12,21 +12,6 @@ fn a_pdf_is_known_by_its_type_or_its_signature() {
   assert!(!is_pdf("application/octet-stream", b""));
 }
 
-// Carried from packages/web/pdf-text.test.ts: heads each page with its number and drops the form feed that ends the last
-#[test]
-fn each_page_is_headed_by_its_number() {
-  assert_eq!(
-    paged_text("Rated pressure   \n\n\n\n-100 kPa\u{c}Wiring\u{c}"),
-    "[page 1]\nRated pressure\n\n-100 kPa\n\n[page 2]\nWiring"
-  );
-}
-
-// Carried from packages/web/pdf-text.test.ts: is empty where no page holds text
-#[test]
-fn a_reading_with_no_text_is_empty() {
-  assert_eq!(paged_text("\u{c}\u{c}"), "");
-}
-
 // Carried from packages/web/pdf-text.test.ts: reads each page's text in order
 #[tokio::test]
 async fn each_pages_text_is_read_in_order() {

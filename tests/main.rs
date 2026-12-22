@@ -5,7 +5,6 @@
 mod client;
 mod mcp;
 mod openapi;
-mod repository;
 mod store;
 mod tool;
 mod tools;

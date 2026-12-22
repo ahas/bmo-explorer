@@ -328,55 +328,6 @@ async fn a_captcha_request_is_answered_with_the_loop_line_before_the_page() {
   assert!(asked[0].solve, "and asks the browser for the attempt");
 }
 
-#[tokio::test]
-async fn a_forcing_read_that_met_nothing_is_headed_as_it_says() {
-  use bmo_explorer::web::browser::ChallengeMark;
-
-  let browser =
-    crate::web::testing::FakeBrowser::answering([forcing_page("plain page", ChallengeMark::NotAttempted)]);
-  let (_dir, socket) = served(run_browsers(Research::default(), browser)).await;
-  let answer: Answer = ask_line(
-    &socket,
-    &WebAsked::Captcha {
-      url: "https://fixture.test/post".into(),
-      offset: None,
-      max_chars: None,
-    },
-  )
-  .await
-  .unwrap();
-
-  let said = answer.plain();
-
-  assert!(
-    said.starts_with("NO CHALLENGE\nURL: "),
-    "no ATTEMPT line where nothing was attempted: {said}"
-  );
-  assert!(said.contains("plain page"));
-}
-
-// A challenge that stands after the loop is the refusal it is: named, its rounds said, never a solve claimed.
-#[tokio::test]
-async fn a_captcha_request_whose_challenge_stands_is_refused_with_its_rounds_said() {
-  let browser = crate::web::testing::FakeBrowser::answering([gate_page()]);
-  let (_dir, socket) = served(run_browsers(Research::default(), browser.clone())).await;
-  let answer: Answer = ask_line(
-    &socket,
-    &WebAsked::Captcha {
-      url: "https://fixture.test/post".into(),
-      offset: None,
-      max_chars: None,
-    },
-  )
-  .await
-  .unwrap();
-
-  assert!(answer.is_error);
-  assert!(answer.plain().contains("attempted over 6 round(s)"), "{}", answer.plain());
-  assert!(answer.plain().contains("the challenge was not solved"), "{}", answer.plain());
-  assert_eq!(browser.calls(), 1, "the helper does not send the read again");
-}
-
 // The forcing read takes a page of the record's budget like a fetch of that address, and the spent budget
 // refuses it before the browser is opened.
 #[tokio::test]

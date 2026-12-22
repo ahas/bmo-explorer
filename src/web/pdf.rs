@@ -24,7 +24,7 @@ pub fn is_pdf(content_type: &str, bytes: &[u8]) -> bool {
 }
 
 /// The text `pdftotext` read, each page headed by its number.
-pub fn paged_text(read: &str) -> String {
+fn paged_text(read: &str) -> String {
   let mut pages: Vec<String> = read
     .split('\u{c}')
     .map(|page| {

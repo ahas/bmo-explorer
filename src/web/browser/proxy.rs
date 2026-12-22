@@ -257,7 +257,7 @@ pub async fn start(resolve: Resolver) -> std::io::Result<PinnedProxy> {
 
 /// What Chrome is told so that this proxy is its only road: every scheme through it, loopback included, and
 /// no WebRTC UDP that would go around it.
-pub fn chrome_arguments(port: u16) -> Vec<String> {
+pub(super) fn chrome_arguments(port: u16) -> Vec<String> {
   vec![
     format!("--proxy-server=http://127.0.0.1:{port}"),
     "--proxy-bypass-list=<-loopback>".into(),

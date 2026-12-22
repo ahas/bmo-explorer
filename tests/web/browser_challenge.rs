@@ -537,68 +537,43 @@ async fn a_slider_is_pulled_to_the_gap_the_ported_matcher_reads() {
   assert!(saw.moves >= 14, "the pull is walked: {} moves", saw.moves);
 }
 
-// A slider the probe answers without one of its numbers is refused naming that field, and nothing is pressed.
+// A stage the loop cannot read is refused naming what was wrong, never read as an empty stage, and nothing is
+// pressed.
 #[tokio::test]
-async fn a_slider_missing_a_number_is_refused_naming_the_field() {
-  for field in ["x", "y", "boardX", "boardScale"] {
+async fn a_stage_that_cannot_be_read_is_refused_naming_why() {
+  let lacking = |field: &str| {
     let mut slider = json!({ "x": 40.0, "y": 200.0, "boardX": 0.0, "boardScale": 1.0 });
 
     slider.as_object_mut().unwrap().remove(field);
 
     let stage = json!({ "dpr": 1, "boxPoint": null, "slider": slider, "input": null });
-    let script = script(vec![gate()], stage, Clear::Never);
+
+    (script(vec![gate()], stage, Clear::Never), vec![format!("`{field}`")])
+  };
+  let mut no_ratio = checkbox(40.0, 200.0);
+
+  no_ratio.as_object_mut().unwrap().remove("dpr");
+
+  let failed = "the page went away mid-evaluate";
+  let mut cases: Vec<_> = ["x", "y", "boardX", "boardScale"].into_iter().map(lacking).collect();
+
+  cases.push((script(vec![gate()], no_ratio, Clear::Never), vec!["`dpr`".to_owned()]));
+  cases.push((script_failing_stage(failed), vec!["evaluate failed".to_owned(), failed.to_owned()]));
+
+  for (script, named) in cases {
     let document = read(&script, true, Bounds::default(), None).await.unwrap();
 
     let ChallengeMark::Remains(tried) = document.challenge else {
-      panic!("a slider without `{field}` was to be refused: {:?}", document.challenge)
+      panic!("the stage naming {named:?} was to be refused: {:?}", document.challenge)
     };
     let Outcome::Unreadable { why } = &tried.outcome else {
-      panic!("the account names the missing field: {:?}", tried.outcome)
+      panic!("the account names {named:?}: {:?}", tried.outcome)
     };
-    assert!(why.contains(&format!("`{field}`")), "{field}: {why}");
+    assert!(named.iter().all(|words| why.contains(words.as_str())), "{named:?}: {why}");
     assert!(tried.log.is_empty(), "no round was acted on: {:?}", tried.log);
-    assert_eq!(seen(&script).downs, 0, "nothing was pressed");
+    let saw = seen(&script);
+    assert_eq!((saw.downs, saw.shots), (0, 0), "nothing was pressed or looked at");
   }
-}
-
-// A probe that does not report the device pixel ratio is refused naming `dpr`, and nothing is pressed.
-#[tokio::test]
-async fn a_probe_missing_dpr_is_refused_naming_the_field() {
-  let mut stage = checkbox(40.0, 200.0);
-
-  stage.as_object_mut().unwrap().remove("dpr");
-
-  let script = script(vec![gate()], stage, Clear::Never);
-  let document = read(&script, true, Bounds::default(), None).await.unwrap();
-
-  let ChallengeMark::Remains(tried) = document.challenge else {
-    panic!("a probe without `dpr` was to be refused: {:?}", document.challenge)
-  };
-  let Outcome::Unreadable { why } = &tried.outcome else {
-    panic!("the account names the missing field: {:?}", tried.outcome)
-  };
-  assert!(why.contains("`dpr`"), "{why}");
-  assert!(tried.log.is_empty(), "no round was acted on: {:?}", tried.log);
-  assert_eq!(seen(&script).downs, 0, "nothing was pressed");
-}
-
-// A probe whose evaluate fails is refused naming the failed evaluate and its error, not read as an empty stage.
-#[tokio::test]
-async fn a_failed_probe_evaluate_is_refused_naming_the_failure() {
-  let script = script_failing_stage("the page went away mid-evaluate");
-  let document = read(&script, true, Bounds::default(), None).await.unwrap();
-
-  let ChallengeMark::Remains(tried) = document.challenge else {
-    panic!("a failed probe was to be refused: {:?}", document.challenge)
-  };
-  let Outcome::Unreadable { why } = &tried.outcome else {
-    panic!("the account names the failed evaluate: {:?}", tried.outcome)
-  };
-  assert!(why.contains("evaluate failed"), "{why}");
-  assert!(why.contains("the page went away mid-evaluate"), "{why}");
-  assert!(tried.log.is_empty(), "no round was acted on: {:?}", tried.log);
-  let saw = seen(&script);
-  assert_eq!((saw.downs, saw.shots), (0, 0), "nothing was pressed or looked at");
 }
 
 // Where the page carries no pictures that could be copied, the round is read off the screen by the vision
