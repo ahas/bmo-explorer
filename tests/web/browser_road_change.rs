@@ -476,7 +476,7 @@ impl Reading {
   }
 
   async fn read(&self, url: &str) -> WebResult<BrowserDocument> {
-    self.browser.read(url, FetchOptions::default()).await
+    self.browser.read(url, standing_options()).await
   }
 
   /// The road the operator turns on: his file standing there, naming the outbound proxy.
@@ -495,6 +495,14 @@ impl Reading {
   }
 }
 
+// A read whose waits cost no real time, on a clock apart from the one the road's end is measured by.
+fn standing_options() -> FetchOptions {
+  FetchOptions {
+    clock: StandingClock::at(AT),
+    ..FetchOptions::default()
+  }
+}
+
 /// One page read, owned whole by the task that asks for it: the reading's browser and the address, so a test
 /// can hold a read under way while it asks for another.
 fn read_of(
@@ -503,7 +511,7 @@ fn read_of(
 ) -> impl Future<Output = WebResult<BrowserDocument>> + Send + 'static {
   let (browser, asked) = (reading.browser.clone(), url.to_owned());
 
-  async move { browser.read(&asked, FetchOptions::default()).await }
+  async move { browser.read(&asked, standing_options()).await }
 }
 
 // The owner's case: one address read again within three minutes of the road out being

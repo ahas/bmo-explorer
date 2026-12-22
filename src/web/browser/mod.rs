@@ -35,7 +35,7 @@ use serde_json::Value;
 use tokio::task::JoinHandle;
 
 use crate::web::classify::{Fetched, classify};
-use crate::web::clock::{self, Clock, now_ms};
+use crate::web::clock::{self, Clock};
 use crate::web::error::{Failure, WebError, WebResult};
 use crate::web::vision::Vision;
 
@@ -572,13 +572,7 @@ impl Browser {
       };
 
       // A browser gone ends the watch too; the snapshot below then fails as the connection's end.
-      await_arrival(
-        read,
-        arrived,
-        || running.rested() || !running.is_open(),
-        &crate::web::clock::SystemClock,
-      )
-      .await;
+      await_arrival(read, arrived, || running.rested() || !running.is_open(), &*options.clock).await;
 
       if let Some(refusal) = watch.blocked() {
         return Err(refusal);
@@ -590,10 +584,10 @@ impl Browser {
     // network-idle wait that advertisements can hold open.
     let mut prior = String::new();
     let mut document = Self::snapshot(running).await?;
-    let settle_until = now_ms() + SETTLE_MS;
+    let settle_until = options.clock.now() + SETTLE_MS;
 
-    while now_ms() + SETTLE_POLL_MS < settle_until {
-      tokio::time::sleep(Duration::from_millis(SETTLE_POLL_MS)).await;
+    while options.clock.now() + SETTLE_POLL_MS < settle_until {
+      options.clock.sleep(SETTLE_POLL_MS).await;
 
       let next = Self::snapshot(running).await?;
       let marker = format!("{}\0{}\0{}", next.url, next.title, next.text);

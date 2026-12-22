@@ -26,16 +26,16 @@ fn png(width: u32, height: u32, alpha: bool) -> Vec<u8> {
 fn a_picture_larger_than_the_model_reads_is_shown_at_the_edge() {
   let viewed = view(&RasterImage {
     kind: "image/png",
-    bytes: png(3136, 1568, false),
+    bytes: png(3136, 4, false),
   })
   .unwrap();
   let shown = image::load_from_memory(&viewed.jpeg).unwrap();
 
   assert_eq!(viewed.kind, "image/jpeg");
   assert_eq!(image::guess_format(&viewed.jpeg).unwrap(), image::ImageFormat::Jpeg);
-  assert_eq!((viewed.width, viewed.height), (VIEWED_PICTURE_EDGE, 784));
-  assert_eq!((shown.width(), shown.height()), (VIEWED_PICTURE_EDGE, 784));
-  assert_eq!((viewed.source_width, viewed.source_height), (3136, 1568));
+  assert_eq!((viewed.width, viewed.height), (VIEWED_PICTURE_EDGE, 2));
+  assert_eq!((shown.width(), shown.height()), (VIEWED_PICTURE_EDGE, 2));
+  assert_eq!((viewed.source_width, viewed.source_height), (3136, 4));
 }
 
 // Carried from packages/web/picture-view.test.ts: a small picture is never enlarged, and a transparent one is laid on white
