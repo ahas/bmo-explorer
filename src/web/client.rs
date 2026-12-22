@@ -45,25 +45,27 @@ pub trait Transport: Send + Sync {
   fn send(&self, outgoing: Outgoing) -> crate::web::pacing::Boxed<'_, Incoming>;
 }
 
-/// The network, through reqwest: one client per request, its redirects left to the caller and its name
-/// pinned to the address the check passed, so the name rides only in the Host header and the TLS server name
-/// the certificate is verified against. A request has no timeout: it waits for its answer, and reqwest's own
+/// A client for one request, its redirects left to the caller and its name pinned to the address the check
+/// passed rather than resolved again, so the name rides only in the Host header and the TLS server name the
+/// certificate is verified against.
+pub fn pinned_client(url: &Url, address: Option<IpAddr>) -> reqwest::Result<reqwest::Client> {
+  let mut builder = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none());
+
+  if let (Some(address), Some(port)) = (address, url.port_or_known_default()) {
+    builder = builder.resolve(&host_of(url), SocketAddr::new(address, port));
+  }
+
+  builder.build()
+}
+
+/// The network, through reqwest: one client per request. A request has no timeout: it waits for its answer, and reqwest's own
 /// TCP keep-alive tells a peer that has gone away.
 pub struct Network;
 
 impl Transport for Network {
   fn send(&self, outgoing: Outgoing) -> crate::web::pacing::Boxed<'_, Incoming> {
     Box::pin(async move {
-      let mut builder = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none());
-
-      if let (Some(address), Some(host)) = (outgoing.connect, outgoing.url.host_str()) {
-        let port = outgoing.url.port_or_known_default().unwrap_or(443);
-
-        builder = builder
-          .resolve(host.trim_start_matches('[').trim_end_matches(']'), SocketAddr::new(address, port));
-      }
-
-      let client = builder.build().map_err(|why| why.to_string())?;
+      let client = pinned_client(&outgoing.url, outgoing.connect).map_err(|why| why.to_string())?;
       let mut request = client.request(outgoing.method, outgoing.url).headers(outgoing.headers);
 
       if let Some(body) = outgoing.body {

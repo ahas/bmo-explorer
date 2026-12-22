@@ -3,15 +3,13 @@
 //! search engines, a document read as `web_fetch` reads it, and a head request. Each waits for its answer;
 //! none has a timeout of its own.
 
-use std::net::SocketAddr;
 use std::sync::Arc;
 
 use reqwest::Method;
-use reqwest::redirect::Policy;
 
 use crate::web::address::{host_of, web_url};
 use crate::web::browser::{Arrived, FetchOptions};
-use crate::web::client::{DIRECT_HOST_INTERVAL_MS, MAX_REDIRECTS};
+use crate::web::client::{DIRECT_HOST_INTERVAL_MS, MAX_REDIRECTS, pinned_client};
 use crate::web::pacing::wait_for_host;
 use crate::web::search::{Search, SearchResults, SearchRoads, render_through, search_web};
 use crate::web::slice::render_slice;
@@ -23,22 +21,6 @@ use crate::web_helper::run::WebRun;
 
 fn plain_failure(why: impl std::fmt::Display) -> WebError {
   WebError::new(why.to_string(), Failure::Transport)
-}
-
-// A client for one hop, connecting to the address the hop's check passed rather than resolving the name again.
-fn hop_client(url: &Url, address: Option<std::net::IpAddr>) -> WebResult<reqwest::Client> {
-  let mut builder = reqwest::Client::builder()
-    .redirect(Policy::none())
-    .gzip(true)
-    .brotli(true)
-    .deflate(true)
-    .zstd(true);
-
-  if let (Some(address), Some(port)) = (address, url.port_or_known_default()) {
-    builder = builder.resolve(&host_of(url), SocketAddr::new(address, port));
-  }
-
-  builder.build().map_err(plain_failure)
 }
 
 impl WebRun {
@@ -70,7 +52,8 @@ impl WebRun {
       )
       .await?;
 
-      let mut asked = hop_client(&current, target.address)?
+      let mut asked = pinned_client(&current, target.address)
+        .map_err(plain_failure)?
         .request(method.clone(), current.clone())
         .header("user-agent", crate::web::identity::DEFAULT.user_agent)
         .header("accept-language", "ko-KR,ko;q=0.9");

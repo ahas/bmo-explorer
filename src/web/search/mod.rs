@@ -17,7 +17,7 @@ use crate::web::pacing::{EngineHealth, EngineState, Pacing, store_failure};
 use engine::{Asked, Engine, EngineQuery, EngineRoads, Found, Outcome, Render, ask_engine, rest_ms};
 
 pub use answer::{
-  DEFAULT_SEARCH_COUNT, ImageHit, ImageLicence, ImageResults, MAX_SEARCH_COUNT, SearchHit, SearchResults,
+  DEFAULT_SEARCH_COUNT, Hit, ImageResults, Licence, MAX_SEARCH_COUNT, Picture, SearchResults,
   render_search_results,
 };
 pub const SEARCH_ENGINE_INTERVAL_MS: u64 = 2_000;
@@ -53,7 +53,7 @@ pub fn engines_for(category: &str) -> Vec<&'static dyn Engine> {
 pub fn image_engine_names() -> Vec<&'static str> {
   ENGINES
     .iter()
-    .filter(|engine| engine.image_source())
+    .filter(|engine| engine.image_source().is_some())
     .map(|engine| engine.name())
     .collect()
 }
@@ -187,12 +187,12 @@ pub fn asking_order<T: Copy>(
 
 /// One hit from each answering engine in turn, so one engine's first page never pushes every other engine's
 /// answer past the count.
-pub fn interleave_hits(answered: &[Vec<SearchHit>], count: usize) -> Vec<SearchHit> {
+pub fn interleave_hits(answered: &[Vec<Hit>], count: usize) -> Vec<Hit> {
   interleave(answered, count, |hit| hit.url.as_str())
 }
 
 /// The pictures of every answering engine, one from each in turn, deduplicated by their direct address.
-pub fn interleave_images(answered: &[Vec<ImageHit>], count: usize) -> Vec<ImageHit> {
+pub fn interleave_images(answered: &[Vec<Picture>], count: usize) -> Vec<Picture> {
   interleave(answered, count, |image| image.url.as_str())
 }
 
@@ -274,7 +274,7 @@ pub async fn search_images(search: &Search<'_>, roads: &SearchRoads<'_>) -> WebR
     .unwrap_or("images");
   let roster: Vec<&'static dyn Engine> = roster_for(search, category)
     .into_iter()
-    .filter(|engine| engine.image_source())
+    .filter(|engine| engine.image_source().is_some())
     .collect();
 
   if roster.is_empty() {
@@ -305,8 +305,8 @@ fn roster_for(search: &Search<'_>, category: &str) -> Vec<&'static dyn Engine> {
 
 #[derive(Default)]
 struct AskAll {
-  text: Vec<Vec<SearchHit>>,
-  images: Vec<Vec<ImageHit>>,
+  text: Vec<Vec<Hit>>,
+  images: Vec<Vec<Picture>>,
   unresponsive: Vec<String>,
   off_topic: Vec<String>,
   health: Vec<EngineHealth>,
@@ -423,9 +423,9 @@ async fn ask_all(
       } => {
         let (carried, text, images) = match found {
           Found::Text(hits) => {
-            let found: Vec<SearchHit> = hits
+            let found: Vec<Hit> = hits
               .into_iter()
-              .map(|hit| SearchHit {
+              .map(|hit| Hit {
                 title: hit.title,
                 url: hit.url,
                 snippet: hit.snippet,
@@ -438,9 +438,9 @@ async fn ask_all(
             (carried, Some(found), None)
           }
           Found::Images(images) => {
-            let found: Vec<ImageHit> = images
+            let found: Vec<Picture> = images
               .into_iter()
-              .map(|image| ImageHit {
+              .map(|image| Picture {
                 url: image.url,
                 page_url: image.page_url,
                 title: image.title,
@@ -449,11 +449,7 @@ async fn ask_all(
                 width: image.width,
                 height: image.height,
                 media_type: image.media_type,
-                licence: image.licence.map(|licence| ImageLicence {
-                  id: licence.id,
-                  url: licence.url,
-                  attribution: licence.attribution,
-                }),
+                licence: image.licence,
                 engine: name.to_owned(),
               })
               .collect();

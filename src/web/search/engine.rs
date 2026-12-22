@@ -22,6 +22,7 @@ use crate::web::error::{Failure, WebError, WebResult};
 use crate::web::identity::{self, Presentation};
 use crate::web::jar::Jar;
 use crate::web::pacing::{Pacing, Recipe, Route, store_failure, wait_for_host};
+use crate::web::search::Licence;
 use crate::web::text::squeeze;
 
 /// One result as an engine lists it.
@@ -30,14 +31,6 @@ pub struct EngineHit {
   pub title: String,
   pub url: String,
   pub snippet: String,
-}
-
-/// The licence an image engine states for one picture, in the engine's own words.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct EngineLicence {
-  pub id: String,
-  pub url: Option<String>,
-  pub attribution: Option<String>,
 }
 
 /// One picture as an image engine's own answer states it: a field the engine does not state is none.
@@ -53,7 +46,7 @@ pub struct EngineImage {
   pub width: Option<u32>,
   pub height: Option<u32>,
   pub media_type: Option<String>,
-  pub licence: Option<EngineLicence>,
+  pub licence: Option<Licence>,
 }
 
 /// What a search asks its engines for: words, or pictures with their fields.
@@ -139,6 +132,9 @@ impl Remedy {
   }
 }
 
+/// An image source's answer read into pictures, each field the source's own statement, or why it does not read.
+pub type ReadImages = fn(&str) -> Result<Vec<EngineImage>, String>;
+
 /// What one engine declares of itself: its entry in the roster of the shared policy, how it is asked and how
 /// its answer is read.
 pub trait Engine: Send + Sync {
@@ -148,13 +144,8 @@ pub trait Engine: Send + Sync {
   fn request(&self, query: &EngineQuery<'_>) -> String;
   /// The engine's answer read into results, in the engine's own order, or why the answer does not read.
   fn parse(&self, body: &str) -> Result<Vec<EngineHit>, String>;
-  /// Whether this engine answers pictures with their fields under `parse_images`.
-  fn image_source(&self) -> bool {
-    false
-  }
-  /// The engine's answer read into pictures, each field the source's own statement, or why the answer does
-  /// not read; none where this engine is no image source.
-  fn parse_images(&self, _body: &str) -> Option<Result<Vec<EngineImage>, String>> {
+  /// How this engine's answer is read into pictures, where it is an image source.
+  fn image_source(&self) -> Option<ReadImages> {
     None
   }
   /// The engine's own block pages, beyond what every engine's answer is read for.
@@ -563,8 +554,9 @@ pub async fn ask_engine(
     let found = match asked {
       Asked::Text => engine.parse(&answer.body).map(Found::Text),
       Asked::Images => engine
-        .parse_images(&answer.body)
-        .unwrap_or_else(|| Err(format!("{} answers no pictures", engine.name())))
+        .image_source()
+        .ok_or_else(|| format!("{} answers no pictures", engine.name()))
+        .and_then(|read| read(&answer.body))
         .map(Found::Images),
     };
     let found = match found {

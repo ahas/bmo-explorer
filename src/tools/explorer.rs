@@ -10,7 +10,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::client::{
-  ImageSearchOutput, Licence, LinkPreview, Picture, engine_standing, is_markup, link_preview, page_head,
+  ImageSearchInput, ImageSearchOutput, LinkPreview, engine_standing, is_markup, link_preview, page_head,
+  picture_search,
 };
 use crate::store;
 use crate::tool::{Answer, Content, Served, Session, Tool};
@@ -19,9 +20,7 @@ use crate::web::client::{decode, network};
 use crate::web::jar::StoredCookie;
 use crate::web::pacing::{Boxed, EngineHealth, Pacing, Recipe, StorePacing};
 use crate::web::picture::{fetch_raster, raster};
-use crate::web::search::{
-  DEFAULT_SEARCH_COUNT, MAX_SEARCH_COUNT, Search, SearchRoads, image_engines_named, search_images,
-};
+use crate::web::search::SearchRoads;
 
 /// Every entry the executable answers, as its manifest declares them.
 pub const TOOLS: &[&dyn Served] = &[&FetchRaster, &FetchPage, &PreviewLink, &SearchEngines, &SearchImages];
@@ -384,68 +383,22 @@ impl Tool for SearchImages {
       Ok(pacing) => pacing,
       Err(refused) => return refused,
     };
-    let query = input.q.trim();
+    let asked = ImageSearchInput {
+      q: input.q,
+      engines: input.engines,
+      limit: input.limit,
+      language: input.language,
+    };
+    let roads = SearchRoads {
+      store: &pacing,
+      check: &Check::default(),
+      transport: &*network(),
+      render: None,
+    };
 
-    if query.is_empty() {
-      return Answer::refusal("ERROR: The query is empty.");
+    match picture_search(&asked, &roads).await {
+      Ok(found) => structured(&found),
+      Err(why) => Answer::refusal(format!("ERROR: {}", why.error)),
     }
-
-    let count = match input.limit {
-      None => DEFAULT_SEARCH_COUNT,
-      Some(limit @ 1..=30) => limit as usize,
-      Some(limit) => {
-        return Answer::refusal(format!("ERROR: The limit is {limit}; it is 1 to {MAX_SEARCH_COUNT}."));
-      }
-    };
-    let engines = match image_engines_named(&input.engines) {
-      Ok(engines) => engines,
-      Err(why) => return Answer::refusal(format!("ERROR: {why}")),
-    };
-    let found = match search_images(
-      &Search {
-        query,
-        count: Some(count),
-        language: input.language.as_deref(),
-        category: None,
-        engine_interval_ms: None,
-        engines: &engines,
-      },
-      &SearchRoads {
-        store: &pacing,
-        check: &Check::default(),
-        transport: &*network(),
-        render: None,
-      },
-    )
-    .await
-    {
-      Ok(found) => found,
-      Err(why) => return Answer::refusal(format!("ERROR: {}", why.message)),
-    };
-
-    structured(&ImageSearchOutput {
-      images: found
-        .images
-        .into_iter()
-        .map(|image| Picture {
-          url: image.url,
-          page_url: image.page_url,
-          title: image.title,
-          creator: image.creator,
-          publisher: image.publisher,
-          width: image.width,
-          height: image.height,
-          media_type: image.media_type,
-          licence: image.licence.map(|licence| Licence {
-            id: licence.id,
-            url: licence.url,
-            attribution: licence.attribution,
-          }),
-          engine: image.engine,
-        })
-        .collect(),
-      unresponsive: found.unresponsive,
-      off_topic: found.off_topic,
-    })
   }
 }

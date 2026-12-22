@@ -369,8 +369,8 @@ async fn the_roster_of_each_category_is_asked_and_an_unknown_one_refused() {
   assert_eq!(refused.kind, bmo_explorer::web::error::Failure::Transport);
 }
 
-fn hit(title: &str, url: &str, snippet: &str, engine: &str) -> SearchHit {
-  SearchHit {
+fn hit(title: &str, url: &str, snippet: &str, engine: &str) -> Hit {
+  Hit {
     title: title.into(),
     url: url.into(),
     snippet: snippet.into(),
@@ -485,7 +485,7 @@ fn answering_engines_alternate_so_one_page_cannot_fill_the_count() {
 
     hit(&format!("{engine}{n}"), &url, "", engine)
   };
-  let naver: Vec<SearchHit> = (1..=4).map(|n| one("naver", n, None)).collect();
+  let naver: Vec<Hit> = (1..=4).map(|n| one("naver", n, None)).collect();
   let bing = vec![one("bing", 1, None), one("bing", 2, Some("https://naver.example/2"))];
 
   assert_eq!(
@@ -670,17 +670,11 @@ fn the_image_engines_answer_pictures_as_their_own_fields() {
 fn only_the_image_engines_answer_pictures() {
   let sources: Vec<&str> = ENGINES
     .iter()
-    .filter(|engine| engine.image_source())
+    .filter(|engine| engine.image_source().is_some())
     .map(|engine| engine.name())
     .collect();
 
   assert_eq!(sources, ["openverse", "wikicommons.images", "unsplash"]);
-  assert!(
-    ENGINES
-      .iter()
-      .filter(|engine| !engine.image_source())
-      .all(|engine| engine.parse_images("").is_none())
-  );
 }
 
 fn image_web() -> Web {

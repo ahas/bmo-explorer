@@ -1,11 +1,12 @@
 //! Every search engine the web layer asks, each its own module answering for itself (docs/web-access.md, 「Rosters」):
 //! how it is asked, how its answer is read, and its own block pages where it has them.
 
+use crate::web::search::Licence;
 use crate::web::text::squeeze;
 use url::Url;
 
 use super::engine::{
-  Cause, Diagnosis, Engine, EngineAnswer, EngineHit, EngineImage, EngineLicence, EngineQuery, attribute_of,
+  Cause, Diagnosis, Engine, EngineAnswer, EngineHit, EngineImage, EngineQuery, ReadImages, attribute_of,
   collect_items, hits_of, kept_hits, kept_images, pixels, string, string_where, text, text_of, text_where,
 };
 
@@ -506,11 +507,11 @@ fn openverse_hits(payload: &serde_json::Value) -> Vec<EngineHit> {
 }
 
 // The licence Openverse names: its slug and version, the address it gives for it and its attribution line.
-fn openverse_licence(result: &serde_json::Value) -> Option<EngineLicence> {
+fn openverse_licence(result: &serde_json::Value) -> Option<Licence> {
   let slug = string_where(&result["license"])?;
   let version = string(&result["license_version"]);
 
-  Some(EngineLicence {
+  Some(Licence {
     id: openverse_licence_id(&slug, &version),
     url: string_where(&result["license_url"]),
     attribution: text_where(&result["attribution"]),
@@ -577,12 +578,8 @@ impl Engine for Openverse {
     "openverse"
   }
 
-  fn image_source(&self) -> bool {
-    true
-  }
-
-  fn parse_images(&self, body: &str) -> Option<Result<Vec<EngineImage>, String>> {
-    Some(parse_openverse_images(body))
+  fn image_source(&self) -> Option<ReadImages> {
+    Some(parse_openverse_images)
   }
 
   // Without `format=json` the API answers a browser with its HTML console.
@@ -646,7 +643,7 @@ fn wikimedia_commons_hits(payload: &serde_json::Value) -> Vec<EngineHit> {
 
 // The licence Commons states in a file's metadata: its short name, the address it gives and the artist it
 // names; a file whose metadata states none carries no licence.
-fn commons_licence(metadata: &serde_json::Value, creator: Option<&str>) -> Option<EngineLicence> {
+fn commons_licence(metadata: &serde_json::Value, creator: Option<&str>) -> Option<Licence> {
   let short = text(&metadata["LicenseShortName"]["value"]);
   let template = text(&metadata["License"]["value"]);
   let id = commons_licence_id(&short, &template);
@@ -661,7 +658,7 @@ fn commons_licence(metadata: &serde_json::Value, creator: Option<&str>) -> Optio
     .filter(|part| !part.is_empty())
     .collect();
 
-  Some(EngineLicence {
+  Some(Licence {
     id,
     url: string_where(&metadata["LicenseUrl"]["value"]),
     attribution: (!parts.is_empty()).then(|| parts.join(" — ")),
@@ -722,12 +719,8 @@ impl Engine for WikimediaCommons {
     "wikicommons.images"
   }
 
-  fn image_source(&self) -> bool {
-    true
-  }
-
-  fn parse_images(&self, body: &str) -> Option<Result<Vec<EngineImage>, String>> {
-    Some(parse_wikimedia_commons_images(body))
+  fn image_source(&self) -> Option<ReadImages> {
+    Some(parse_wikimedia_commons_images)
   }
 
   fn request(&self, query: &EngineQuery<'_>) -> String {
@@ -857,12 +850,8 @@ impl Engine for Unsplash {
     "unsplash"
   }
 
-  fn image_source(&self) -> bool {
-    true
-  }
-
-  fn parse_images(&self, body: &str) -> Option<Result<Vec<EngineImage>, String>> {
-    Some(parse_unsplash_images(body))
+  fn image_source(&self) -> Option<ReadImages> {
+    Some(parse_unsplash_images)
   }
 
   fn request(&self, query: &EngineQuery<'_>) -> String {

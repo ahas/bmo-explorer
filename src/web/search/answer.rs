@@ -3,38 +3,35 @@
 //! their health; how many hits a search is asked for, and the answer as the search tool writes it
 //! (docs/web-access.md, 「Search engines」).
 
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
 use crate::web::pacing::EngineHealth;
 use crate::web::text::squeeze;
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct SearchHit {
+/// One hit as its engine answered it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Hit {
   pub title: String,
   pub url: String,
   pub snippet: String,
+  /// The engine that answered it.
   pub engine: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SearchResults {
-  pub hits: Vec<SearchHit>,
+  pub hits: Vec<Hit>,
   pub unresponsive: Vec<String>,
   pub off_topic: Vec<String>,
   pub health: Vec<EngineHealth>,
 }
 
-/// The licence an image engine states for one picture: its own id, the address it gives for the licence, and
-/// the attribution line it states; each the source's own words, none where it states none.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct ImageLicence {
-  pub id: String,
-  pub url: Option<String>,
-  pub attribution: Option<String>,
-}
-
-/// One picture as an image engine answered it: the fields the drawing pipeline keeps, each the engine's own
-/// statement or none. Nothing here is inferred from how a page looks.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct ImageHit {
+/// One picture as its engine answered it, each field the source's own statement or null.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Picture {
   /// The direct image address.
   pub url: String,
   /// The page the picture stands on; null where the engine names none.
@@ -42,20 +39,31 @@ pub struct ImageHit {
   pub title: String,
   pub creator: Option<String>,
   pub publisher: Option<String>,
+  /// The picture's width in pixels, where the source states it.
   pub width: Option<u32>,
+  /// The picture's height in pixels, where the source states it.
   pub height: Option<u32>,
   pub media_type: Option<String>,
-  /// The licence the engine states for this picture; null where it states none.
-  pub licence: Option<ImageLicence>,
+  /// The licence the source states for this picture; null where it states none.
+  pub licence: Option<Licence>,
   /// The engine that answered it.
   pub engine: String,
 }
 
+/// The licence a source states for one picture.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Licence {
+  pub id: String,
+  pub url: Option<String>,
+  pub attribution: Option<String>,
+}
+
 /// A picture search's answer: the pictures mixed one from each engine in turn, and the engines that refused,
 /// the ones that answered off the query and their health.
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ImageResults {
-  pub images: Vec<ImageHit>,
+  pub images: Vec<Picture>,
   pub unresponsive: Vec<String>,
   pub off_topic: Vec<String>,
   pub health: Vec<EngineHealth>,
@@ -68,7 +76,7 @@ pub const MAX_SEARCH_COUNT: usize = 30;
 /// answered and found nothing are a finding; engines that refused this machine are no search at all.
 pub fn render_search_results(
   query: &str,
-  hits: &[SearchHit],
+  hits: &[Hit],
   unresponsive: &[String],
   off_topic: &[String],
 ) -> String {
