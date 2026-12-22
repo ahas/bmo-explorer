@@ -36,6 +36,3 @@ token or a private network address. A finding names the file, the line and the k
 
 The check keeps the forms, not a list of names or values to look for: such a list would itself be the
 personal data the rule keeps out.
-
-`tests/repository.rs` holds the names half: it reads the names no repository keeps from the list the
-`BMO_NAMES_LIST` variable names, and refuses each of them across the tracked files.

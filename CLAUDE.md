@@ -12,7 +12,7 @@ dependency direction owns it and the ones above read it through that service's A
 only what it uses itself, since the same thing kept in several places is the wrong structure (archive document
 #301, 「원칙」).
 
-This repository is `bmo-explorer`: the client of its six web operations, the MCP server `bmo-explorer mcp` and
+This repository is `bmo-explorer`: the client of its seven web operations, the MCP server `bmo-explorer mcp` and
 its `bmo-explorer` skill, the web tools a tool host places, the shared web helper and the site contract.
 `docs/api.md` is everything it serves; the one service it calls is the research unit a research record names,
 for a research branch (`docs/api.md`, 「What this repository calls」).
@@ -34,8 +34,7 @@ for a research branch (`docs/api.md`, 「What this repository calls」).
 - **No personal data**, as `docs/PERSONAL-DATA.md` states it: no agent, owner or machine name, mail address, home
   path, telephone number, token or private network address in code, documents or commits; tests use neutral
   names. The testbed's `personal-data` check fails on each of those forms in any tracked file, naming the file, the line and
-  the kind but never the value. `tests/repository.rs` reads the names from the list `BMO_NAMES_LIST` names,
-  since no repository keeps such a list.
+  the kind but never the value.
 - **Tests live in `tests/`.** No test module sits in `src/` or beside a tool's code. The Rust tests are one test
   target, the harness `tests/main.rs` named `main` (bmo-chat's `docs/conventions.md`, 「Rust builds」), each file
   under `tests/` a module of it and an area's own modules in the folder of its name; one file's tests run as

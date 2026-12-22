@@ -1,4 +1,4 @@
-//! Web reading as an upstream (docs/api.md): the client of the six operations and the MCP server over it, the
+//! Web reading as an upstream (docs/api.md): the client of the seven operations and the MCP server over it, the
 //! web tools a tool host places, the shared web helper and its socket.
 
 pub mod client;

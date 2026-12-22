@@ -4,7 +4,7 @@ bmo-explorer is web reading as an upstream: the search engines asked directly, a
 preview, a page's markup as served, the picture at an address, the engines' standing, and a picture search whose
 hits carry their licence fields. It serves no HTTP of its own: its tools are its contract, served by its MCP
 server and placed with a tool host, and the client behind them is the Rust library of this repository. The one
-service it calls is the session service a research record names, for a research branch (「What this repository
+service it calls is the research unit a research record names, for a research branch (「What this repository
 calls」). This document is the whole of what it serves; another repository reaches it through nothing else.
 
 ```mermaid
@@ -13,7 +13,7 @@ flowchart TD
   T[A tool host] -->|call protocol| P[The placed tools and the web helper]
   M --> C[The client]
   P --> W[The web layer]
-  P -->|a research branch| A[The session service the record names]
+  P -->|a research branch| A[The research unit the record names]
   C --> W
   W --> S[The store]
 ```
@@ -49,7 +49,7 @@ flowchart TD
 ## The contract
 
 - **`docs/openapi.json` is the contract,** an OpenAPI 3.1 document written from the client's own types: no
-  paths, the common schemas (`Error`, `Health`, `Event`, `EventPage`), the plugin under `x-harness`, the seven
+  paths, the schemas of the tools' types and of a failure, `ClientError`, the plugin under `x-harness`, the seven
   tools under `x-tools` with their input and output schemas and the client function each calls, and
   `x-calls` empty. A test fails where the committed document differs from what the code writes;
   `bmo-explorer openapi` prints it.
@@ -178,7 +178,6 @@ the record, of a grant or of what is handed beside them, is passed over whether 
 `ownerAccount`, the account a session acts for, is one. A record lacking a field the host always hands, or holding
 one the tools know in another type, does not read, and the call fails with why. Of it the tools read:
 
-- **`capabilities`,** which decide the form a session holds an entry in, whole or its bundle's.
 - **`BMO_DATA_DIR`,** the data root: from the record's `variables`, or from the call's environment where they
   name none, which the host lays from its `--pass-env` and the record's `variablesFile`. A call of
   `explorer/fetch_raster`, `explorer/fetch_page`, `explorer/link_preview`, `explorer/search_engines` or
@@ -331,27 +330,3 @@ not read.
 
   This repository names no such unit of its own: a record without `branchesAt` opens no branch, and nothing
   else here calls one.
-
-## Missing in siblings
-
-What another repository's own boundary must gain or settle for this one to stand on it, each for that
-repository's worker:
-
-- **bmo-markup:** its Rust crate holds no answer ceiling; its TypeScript package alone serves `answer-cap`. A tool
-  answer here is held under the ceiling by this repository's own Rust twin, tested against its own copy of the
-  cases, until the crate serves the ceiling; bmo-markup's `docs/copies.md` does not yet list that copy among the
-  copies other repositories hold.
-- **bmo-artifact:** a page's import is its own (`POST /imports`), drawing the page and capturing its figures;
-  this repository serves no import, and its client is what such an import reads a page through.
-- **The issuer of a research session,** whoever posts its record to the tool host's `POST /tool-sessions`: names
-  the data root as `BMO_DATA_DIR` among the record's `variables`, or has the host pass it on, and puts the
-  research settings under `labels.research` in the shape 「What a placed tool reads of its record」 states, with
-  `branchesAt` and `branchesToken` for a run allowed branches; a branch's own record it issues with `branchOf`
-  and without either, and shows it no `web/research`.
-- **The tool host or its deployment:** a tool session the web console's server holds through its settings, whose
-  record names the namespace `explorer`, so the console reads a link card's preview with `explorer/link_preview`
-  and its picture with `explorer/fetch_raster` and `square` instead of a page reader of its own.
-- **bmo-web:** its link cards read through those two entries and drop the console's own page and picture reader,
-  keeping its per-address keeping and its card route as they stand.
-- **The tool host's deployment:** the `web/research_branch`, `bmo/browse` and `bmo/remote_browser` tools this
-  repository does not place stand registered in a host they were put into until they are taken out of it.

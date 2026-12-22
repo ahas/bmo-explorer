@@ -14,8 +14,8 @@
 |---|---|
 | `docs/` | 정본 문서: 다른 모든 유닛이 맞추는 경계(`api.md`), 웹 읽기(`web-access.md`), 사이트 계약(`site-contract.md`), 저장소(`store.md`), 저장소에 두지 않는 개인 정보(`PERSONAL-DATA.md`), 그리고 계약 자체인 `openapi.json` |
 | `plugin/` | 하네스 플러그인의 스킬, `skills/bmo-explorer/` |
-| `src/` | 저장소의 단일 크레이트 `bmo-explorer`. 클라이언트, MCP 서버와 계약 문서, 웹 읽기의 형식, 웹 계층, 사이트 계약, 도구 호스트 호출 프로토콜, 웹 헬퍼의 읽기, 저장소 모듈로 나뉩니다 |
-| `tests/` | 모든 테스트. 저장소 전체에 걸친 검사도 포함하며, `tests/site-placed/` 아래에는 설치된 도구 호스트에 대해 배치된 사이트 도구를 확인하는 테스트가 있습니다 |
+| `src/` | 저장소의 단일 크레이트 `bmo-explorer`. 클라이언트, MCP 서버와 계약 문서, 웹 계층, 도구 호스트 호출 프로토콜, 웹 헬퍼의 읽기, 저장소 모듈로 나뉩니다 |
+| `tests/` | 모든 테스트. `tests/site-placed/` 아래에는 설치된 도구 호스트에 대해 배치된 사이트 도구를 확인하는 테스트가 있습니다 |
 | `tools/` | 도구 호스트가 배치하는 실행 파일과 각각의 매니페스트·스키마: `web_search`, `web_fetch`, `web_captcha`, `research`, `explorer`, 그리고 `tools/_shared/web` 아래의 공용 웹 헬퍼 |
 | `deploy/` | 이 서비스가 모든 에이전트의 브레인에 두는 한 줄. 배포할 때 선언해요 |
 

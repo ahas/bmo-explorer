@@ -595,7 +595,7 @@
   and reads the answer with that engine's own parser. No search service stands in between.
 - **An engine answers for itself.** Its module declares:
   - its name and its category;
-  - whether it is Korean-native, and whether it reaches the English-language web;
+  - whether it is Korean-native;
   - how it builds its request and how it reads its answer into title, URL and snippet;
   - the block pages it recognises beyond the generic ones;
   - optionally a warm-up page whose cookies a first request should carry, and an alternate
@@ -767,5 +767,4 @@ Measured from the deployment's network with the engines' own forms of request:
 
 - **Nothing to apply.** Search runs inside the tool host and its web helper; there is no search
   service of its own, and a deployment carries the engines as code like any other.
-- **The store's tables** — engine health, engine recipes, engine cookie jars, the pacing queues and the
-  pages no road read — are made by the store as it is first opened (docs/store.md).
+- **The store's tables** — engine health, engine recipes, engine cookie jars and the pacing queues — are made by the store as it is first opened (docs/store.md).

@@ -1,4 +1,4 @@
-//! The client (docs/api.md, 「The client」): the six operations this repository serves, each done once here and
+//! The client (docs/api.md, 「The client」): the seven operations this repository serves, each done once here and
 //! answered in the common wire format. It holds one web reading — its direct client, the real browser it falls
 //! back to and their cookie stores — from the moment it is opened until it is closed, on the store's pacing,
 //! so its requests and every other process's are paced together.
