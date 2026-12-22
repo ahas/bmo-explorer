@@ -34,7 +34,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use tokio::task::JoinHandle;
 
-use crate::forms::classify::{Fetched, classify};
+use crate::web::classify::{Fetched, classify};
 use crate::web::clock::{self, Clock, now_ms};
 use crate::web::error::{Failure, WebError, WebResult};
 use crate::web::vision::Vision;

@@ -11,12 +11,10 @@ use scraper::{Html, Selector};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
-use crate::forms::classify::readable_text;
-use crate::forms::fetch::MAX_FETCH_CHARS;
-use crate::forms::text::squeeze;
 use crate::store;
 use crate::web::address::Check;
 use crate::web::browser::road::{PLACE_VARIABLE, Roads};
+use crate::web::classify::readable_text;
 use crate::web::client::{DIRECT_HOST_INTERVAL_MS, Direct, DirectBytes, Transport, decode, network};
 use crate::web::identity::Presentation;
 use crate::web::jar::Jar;
@@ -29,6 +27,8 @@ use crate::web::search::{
   render_through, search_images as search_images_web, search_web,
 };
 use crate::web::session::{FetchPage, SessionParts, WebSession};
+use crate::web::slice::MAX_FETCH_CHARS;
+use crate::web::text::squeeze;
 use crate::web::{Failure, WebError};
 
 /// How much of a page is read for its head and its markup: the tags a preview needs sit in the head, and a page

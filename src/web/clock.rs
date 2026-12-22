@@ -5,10 +5,12 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-// Now on the machine's own clock stands in the web's forms crate, which a site tool reads it from too.
-pub use crate::forms::clock::now_ms;
+/// Now on the machine's own clock, in epoch milliseconds.
+pub fn now_ms() -> u64 {
+  SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_millis() as u64)
+}
 
 /// What a wait is.
 pub type Sleeping = Pin<Box<dyn Future<Output = ()> + Send>>;

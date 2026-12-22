@@ -2,7 +2,6 @@
 //! web tools a tool host places, the shared web helper and its socket.
 
 pub mod client;
-pub mod forms;
 pub mod mcp;
 pub mod openapi;
 pub mod store;

@@ -19,6 +19,8 @@ pub mod pdf;
 pub mod picture;
 pub mod search;
 pub mod session;
+pub mod slice;
+pub mod text;
 pub mod vision;
 
 pub use error::{Failure, WebError, WebResult};

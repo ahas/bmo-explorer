@@ -10,7 +10,7 @@ use crate::tool::protocol::{Asked, Handed};
 use crate::tool::{Answer, Content, Session};
 use crate::web::picture::{VIEWED_PICTURE_EDGE, fetch_raster, view};
 use crate::web::search::{DEFAULT_SEARCH_COUNT, MAX_SEARCH_COUNT, render_search_results};
-use crate::web::session::{DEFAULT_FETCH_CHARS, MAX_FETCH_CHARS, render_slice};
+use crate::web::slice::{DEFAULT_FETCH_CHARS, MAX_FETCH_CHARS, render_slice};
 use crate::web_helper::asked::WebAsked;
 use base64::Engine;
 use serde::Serialize;

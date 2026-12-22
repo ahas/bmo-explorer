@@ -1,12 +1,12 @@
 //! Every search engine the web layer asks, each its own module answering for itself (docs/web-access.md, 「Rosters」):
 //! how it is asked, how its answer is read, and its own block pages where it has them.
 
+use crate::web::text::squeeze;
 use url::Url;
 
 use super::engine::{
   Cause, Diagnosis, Engine, EngineAnswer, EngineHit, EngineImage, EngineLicence, EngineQuery, attribute_of,
-  collect_items, hits_of, kept_hits, kept_images, pixels, squeeze, string, string_where, text, text_of,
-  text_where,
+  collect_items, hits_of, kept_hits, kept_images, pixels, string, string_where, text, text_of, text_where,
 };
 
 fn with_query(base: &str, pairs: &[(&str, &str)]) -> String {

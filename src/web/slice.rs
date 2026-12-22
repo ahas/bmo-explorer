@@ -1,8 +1,8 @@
 //! The part of a text an agent asked for, with where the rest starts: one page read whole and cut to the
-//! asked length, and the answer a fetch is written as. It stands with the
-//! web's forms, below the web layer (docs/web-access.md).
+//! asked length, and the answer a fetch is written as (docs/web-access.md).
 
-use crate::forms::fetch::MAX_FETCH_CHARS;
+/// The ceiling a fetch's asked length is clamped to.
+pub const MAX_FETCH_CHARS: usize = 100_000;
 
 /// How many characters a fetch returns when the caller asked for none.
 pub const DEFAULT_FETCH_CHARS: usize = 20_000;

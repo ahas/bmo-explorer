@@ -22,6 +22,7 @@ use crate::web::error::{Failure, WebError, WebResult};
 use crate::web::identity::{self, Presentation};
 use crate::web::jar::Jar;
 use crate::web::pacing::{Pacing, Recipe, Route, store_failure, wait_for_host};
+use crate::web::text::squeeze;
 
 /// One result as an engine lists it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -761,9 +762,6 @@ pub fn collect_items(
     })
     .collect()
 }
-
-// Text with its runs of whitespace made one space, trimmed, as the search's answer squeezes a snippet.
-pub use crate::forms::text::squeeze;
 
 fn web_address(url: &str) -> bool {
   let lower = url.to_lowercase();

@@ -14,7 +14,9 @@ mod browser_proxy;
 mod browser_road;
 mod browser_road_change;
 mod browser_track;
+mod classify;
 mod client;
+mod error;
 mod identity;
 mod jar;
 mod pacing;
@@ -24,6 +26,7 @@ mod picture_raster;
 mod roster;
 mod search;
 mod session;
+mod slice;
 mod vision;
 
 pub(crate) mod testing;

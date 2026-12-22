@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex};
 
-use bmo_explorer::forms::Failure;
+use bmo_explorer::web::Failure;
 use bmo_explorer::web::address::Check;
 use bmo_explorer::web::browser::road::Roads;
 use bmo_explorer::web::pacing::MemoryPacing;

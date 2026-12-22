@@ -9,6 +9,7 @@ use std::process::Stdio;
 use tokio::io::AsyncWriteExt;
 
 use crate::web::error::{Failure, WebError, WebResult};
+use crate::web::text::tidy_blank_runs;
 
 const SIGNATURE: &[u8] = b"%PDF-";
 
@@ -29,7 +30,7 @@ pub fn paged_text(read: &str) -> String {
     .map(|page| {
       let trimmed: Vec<&str> = page.lines().map(str::trim_end).collect();
 
-      crate::web::classify::tidy_blank_runs(&trimmed.join("\n")).trim().to_owned()
+      tidy_blank_runs(&trimmed.join("\n")).trim().to_owned()
     })
     .collect();
 
@@ -50,8 +51,9 @@ pub fn paged_text(read: &str) -> String {
     .join("\n\n")
 }
 
-// What a PDF with no text layer reads as stands in the web's forms crate, which a site tool reads it from.
-pub use crate::forms::fetch::NO_PDF_TEXT;
+/// What a PDF whose pages hold no text layer reads as.
+pub const NO_PDF_TEXT: &str =
+  "NO TEXT: this PDF holds no text layer; its pages are pictures, such as a scan.";
 
 /// The PDF's text: `cut` says the body stopped at the transport's byte limit, which makes a file the reader
 /// cannot open this machine's limit rather than the site's fault. `layout` keeps each line of a page on one

@@ -1,7 +1,7 @@
 use serde_json::json;
 use serde_json::to_value;
 
-use bmo_explorer::forms::error::{Failure, WebError, WebResult};
+use bmo_explorer::web::error::{Failure, WebError, WebResult};
 
 // A failure is written by its snake-case name, as the helper's socket and a tool's answer have it.
 #[test]

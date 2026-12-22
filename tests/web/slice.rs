@@ -1,4 +1,4 @@
-use bmo_explorer::forms::slice::*;
+use bmo_explorer::web::slice::*;
 
 // Carried from packages/web/web.test.ts: cuts at the asked size and names where the rest starts
 #[test]

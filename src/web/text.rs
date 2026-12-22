@@ -1,6 +1,5 @@
 //! Page text made ready to be read: its runs of spacing made one space and its blank runs one blank line.
-//! Every reader that shows a page's words tidies the same way, the web layer's classification and the
-//! readers several site tools share alike.
+//! Every reader that shows a page's words tidies the same way.
 
 use std::sync::LazyLock;
 

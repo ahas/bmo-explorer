@@ -14,7 +14,8 @@ use crate::web::address::Check;
 use crate::web::browser::road::{PLACE_VARIABLE, Roads};
 use crate::web::clock::{Clock, SystemClock};
 use crate::web::pacing::StorePacing;
-use crate::web::session::{CaptchaRead, FetchPage, FetchSlice, SessionParts, WebSession};
+use crate::web::session::{CaptchaRead, FetchPage, SessionParts, WebSession};
+use crate::web::slice::FetchSlice;
 use crate::web::{Failure, WebError, WebResult};
 use crate::web_helper::branch::Branches;
 

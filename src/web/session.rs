@@ -17,10 +17,8 @@ use crate::web::error::{Failure, WebError, WebResult};
 use crate::web::jar::Jar;
 use crate::web::pacing::{Pacing, wait_for_host};
 use crate::web::pdf::{is_pdf, pdf_text};
-
-// The slice a fetch returns, the length it cuts to and the answer it writes are the web's forms.
-pub use crate::forms::fetch::MAX_FETCH_CHARS;
-pub use crate::forms::slice::{DEFAULT_FETCH_CHARS, FetchSlice, render_slice, slice_content};
+use crate::web::slice::{DEFAULT_FETCH_CHARS, FetchSlice, slice_content};
+use crate::web::text::tidy;
 
 // How far a 429 that names no Retry-After pushes its host back (docs/web-access.md, 「Pacing」).
 const UNNAMED_RETRY_AFTER_MS: u64 = 5_000;
@@ -73,7 +71,7 @@ async fn wait_for_page(
 }
 
 fn browser_text(document: &BrowserDocument) -> String {
-  let text = crate::web::classify::tidy(&document.text.replace('\u{a0}', " "));
+  let text = tidy(&document.text.replace('\u{a0}', " "));
   let links: Vec<String> = document
     .links
     .iter()

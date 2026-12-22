@@ -2,6 +2,7 @@
 //! its own road, the Korean-native ones first for a Korean query, the answers measured against the query and
 //! mixed one from each engine in turn, and every engine's health written down.
 
+mod answer;
 pub mod engine;
 pub mod engines;
 pub mod roster;
@@ -15,9 +16,7 @@ use crate::web::error::{Failure, WebError, WebResult};
 use crate::web::pacing::{EngineHealth, EngineState, Pacing, store_failure};
 use engine::{Asked, Engine, EngineQuery, EngineRoads, Found, Outcome, Render, ask_engine, rest_ms};
 
-// The answer a search hands on, its counts and its rendering stand in the web's forms,
-// below this layer.
-pub use crate::forms::search::{
+pub use answer::{
   DEFAULT_SEARCH_COUNT, ImageHit, ImageLicence, ImageResults, MAX_SEARCH_COUNT, SearchHit, SearchResults,
   render_search_results,
 };

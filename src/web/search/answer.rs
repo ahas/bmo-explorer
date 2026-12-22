@@ -3,8 +3,8 @@
 //! their health; how many hits a search is asked for, and the answer as the search tool writes it
 //! (docs/web-access.md, 「Search engines」).
 
-use crate::forms::engine::EngineHealth;
-use crate::forms::text::squeeze;
+use crate::web::pacing::EngineHealth;
+use crate::web::text::squeeze;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SearchHit {

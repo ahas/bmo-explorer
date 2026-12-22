@@ -3,7 +3,6 @@
 //! web layer's stand-ins in `web::testing`. Every module shares the process.
 
 mod client;
-mod forms;
 mod mcp;
 mod openapi;
 mod repository;

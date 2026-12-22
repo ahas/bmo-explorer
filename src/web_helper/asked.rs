@@ -6,9 +6,9 @@
 
 use std::collections::BTreeMap;
 
-use crate::forms::WebResult;
 use crate::tool::protocol::{Sockets, ask_line};
 use crate::tool::{Answer, Session};
+use crate::web::WebResult;
 use serde::{Deserialize, Serialize};
 use url::Url;
 

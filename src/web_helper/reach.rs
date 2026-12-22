@@ -14,7 +14,7 @@ use crate::web::browser::{Arrived, FetchOptions};
 use crate::web::client::{DIRECT_HOST_INTERVAL_MS, MAX_REDIRECTS};
 use crate::web::pacing::wait_for_host;
 use crate::web::search::{Search, SearchResults, SearchRoads, render_through, search_web};
-use crate::web::session::render_slice;
+use crate::web::slice::render_slice;
 use crate::web::{Failure, WebError, WebResult};
 use url::Url;
 
