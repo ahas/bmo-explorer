@@ -1,6 +1,6 @@
 {
   "src/web/search/engine.rs": 3,
-  "src/web/search/engines.rs": 4,
+  "src/web/search/engines/naver.rs": 4,
   "src/web/search/mod.rs": 2,
   "tests/repository.rs": 5,
   "tests/web/classify.rs": 7,
