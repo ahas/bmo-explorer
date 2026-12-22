@@ -2,8 +2,8 @@
 //! real browser from the start, a CAPTCHA or browser challenge met on the way worked as a bounded loop of
 //! rounds, and the answer headed with what the loop came to — all of it asked of the record's web helper.
 
-use crate::site::helper::{WebAsked, ask};
 use crate::tool::{Answer, Hints, Served, Session, Tool};
+use crate::web_helper::asked::{WebAsked, ask};
 use schemars::JsonSchema;
 use serde::Deserialize;
 

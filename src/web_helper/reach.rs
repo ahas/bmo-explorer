@@ -3,15 +3,12 @@
 //! search engines, a document read as `web_fetch` reads it, and a head request. Each waits for its answer;
 //! none has a timeout of its own.
 
-use std::future::Future;
 use std::net::SocketAddr;
-use std::pin::Pin;
 use std::sync::Arc;
 
 use reqwest::Method;
 use reqwest::redirect::Policy;
 
-use crate::site::contract::{Arrival, PageHead, PageRequest, Reach, Rendered, Slice};
 use crate::web::address::{host_of, web_url};
 use crate::web::browser::{Arrived, FetchOptions};
 use crate::web::client::{DIRECT_HOST_INTERVAL_MS, MAX_REDIRECTS};
@@ -21,6 +18,7 @@ use crate::web::session::render_slice;
 use crate::web::{Failure, WebError, WebResult};
 use url::Url;
 
+use crate::web_helper::asked::{Arrival, PageHead, PageRequest, Rendered, Slice};
 use crate::web_helper::run::WebRun;
 
 fn plain_failure(why: impl std::fmt::Display) -> WebError {
@@ -106,110 +104,88 @@ impl WebRun {
 
     Err(WebError::new(format!("Too many redirects for {url}"), Failure::Http).with_url(url))
   }
-}
 
-impl Reach for WebRun {
-  fn page<'a>(
-    &'a self,
-    url: &'a str,
-    request: Option<PageRequest>,
-  ) -> Pin<Box<dyn Future<Output = WebResult<String>> + Send + 'a>> {
-    Box::pin(async move {
-      let request = request.unwrap_or_default();
-      let method = if request.body.is_some() { Method::POST } else { Method::GET };
-      let answer = self.send_checked(method, url, request.body.clone(), &request.headers).await?;
-      let status = answer.status();
+  /// One fixed public page or endpoint, fetched as a browser would; `request` posts a body to it, or asks for
+  /// it with headers of its own.
+  pub async fn page(&self, url: &str, request: Option<PageRequest>) -> WebResult<String> {
+    let request = request.unwrap_or_default();
+    let method = if request.body.is_some() { Method::POST } else { Method::GET };
+    let answer = self.send_checked(method, url, request.body.clone(), &request.headers).await?;
+    let status = answer.status();
 
-      if !status.is_success() {
-        let host = Url::parse(url)
-          .ok()
-          .and_then(|url| url.host_str().map(str::to_owned))
-          .unwrap_or_default();
+    if !status.is_success() {
+      let host = Url::parse(url)
+        .ok()
+        .and_then(|url| url.host_str().map(str::to_owned))
+        .unwrap_or_default();
 
-        return Err(
-          WebError::new(format!("{host} answered HTTP {}", status.as_u16()), Failure::Http)
-            .at(Some(status.as_u16()), Some(url)),
-        );
-      }
+      return Err(
+        WebError::new(format!("{host} answered HTTP {}", status.as_u16()), Failure::Http)
+          .at(Some(status.as_u16()), Some(url)),
+      );
+    }
 
-      answer.text().await.map_err(plain_failure)
+    answer.text().await.map_err(plain_failure)
+  }
+
+  /// One page opened in the real browser; `fresh` in a browser of its own, `arrival` for a site whose own
+  /// browser check moves on to the page by itself.
+  pub async fn rendered(&self, url: &str, fresh: bool, arrival: Option<Arrival>) -> WebResult<Rendered> {
+    if self.research.direct_only() {
+      return Err(crate::web_helper::run::direct_only_refusal(url));
+    }
+
+    let arrived =
+      arrival.map(|arrival| -> Arrived { Arc::new(move |at, title| arrival.arrived(at, title)) });
+    let page = self
+      .session
+      .render(
+        url,
+        fresh,
+        FetchOptions {
+          arrived,
+          ..FetchOptions::default()
+        },
+      )
+      .await?;
+
+    Ok(Rendered {
+      url: page.url,
+      status: page.status,
+      html: page.html,
+      text: page.text,
     })
   }
 
-  fn rendered<'a>(
-    &'a self,
-    url: &'a str,
-    fresh: bool,
-    arrival: Option<Arrival>,
-  ) -> Pin<Box<dyn Future<Output = WebResult<Rendered>> + Send + 'a>> {
-    Box::pin(async move {
-      if self.research.direct_only() {
-        return Err(crate::web_helper::run::direct_only_refusal(url));
-      }
+  /// The search engines, for a site that refuses this machine's readers outright.
+  pub async fn engine(&self, query: &str, count: usize) -> WebResult<SearchResults> {
+    self.search(query, Some(count), Some("ko"), None).await
+  }
 
-      let arrived =
-        arrival.map(|arrival| -> Arrived { Arc::new(move |at, title| arrival.arrived(at, title)) });
-      let page = self
-        .session
-        .render(
-          url,
-          fresh,
-          FetchOptions {
-            arrived,
-            ..FetchOptions::default()
-          },
-        )
-        .await?;
+  /// One page read and sliced the way `web_fetch` reads it, and answered as `web_fetch` answers.
+  pub async fn document(&self, url: &str, slice: Slice) -> WebResult<String> {
+    Ok(render_slice(
+      &self.read_page(url, slice.offset, slice.max_chars, false, slice.layout).await?,
+    ))
+  }
 
-      Ok(Rendered {
-        url: page.url,
-        status: page.status,
-        html: page.html,
-        text: page.text,
-      })
+  /// What a server answers about one address asked for without its body, whatever the status.
+  pub async fn head(&self, url: &str) -> WebResult<PageHead> {
+    let answer = self.send_checked(Method::HEAD, url, None, &[]).await?;
+
+    Ok(PageHead {
+      url: answer.url().to_string(),
+      status: answer.status().as_u16(),
+      headers: answer
+        .headers()
+        .iter()
+        .filter_map(|(name, value)| {
+          value.to_str().ok().map(|value| (name.as_str().to_lowercase(), value.to_owned()))
+        })
+        .collect(),
     })
   }
 
-  fn engine<'a>(
-    &'a self,
-    query: &'a str,
-    count: usize,
-  ) -> Pin<Box<dyn Future<Output = WebResult<SearchResults>> + Send + 'a>> {
-    Box::pin(async move { self.search(query, Some(count), Some("ko"), None).await })
-  }
-
-  fn document<'a>(
-    &'a self,
-    url: &'a str,
-    slice: Slice,
-  ) -> Pin<Box<dyn Future<Output = WebResult<String>> + Send + 'a>> {
-    Box::pin(async move {
-      Ok(render_slice(
-        &self.read_page(url, slice.offset, slice.max_chars, false, slice.layout).await?,
-      ))
-    })
-  }
-
-  fn head<'a>(&'a self, url: &'a str) -> Pin<Box<dyn Future<Output = WebResult<PageHead>> + Send + 'a>> {
-    Box::pin(async move {
-      let answer = self.send_checked(Method::HEAD, url, None, &[]).await?;
-
-      Ok(PageHead {
-        url: answer.url().to_string(),
-        status: answer.status().as_u16(),
-        headers: answer
-          .headers()
-          .iter()
-          .filter_map(|(name, value)| {
-            value.to_str().ok().map(|value| (name.as_str().to_lowercase(), value.to_owned()))
-          })
-          .collect(),
-      })
-    })
-  }
-}
-
-impl WebRun {
   /// One search through the run's roads: the shared store, its engine gap, and the real browser
   /// an engine's recipe may send it by — unless the run reads direct only.
   pub async fn search(

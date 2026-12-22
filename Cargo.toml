@@ -1,5 +1,5 @@
 # The workspace and the repository's own package, `bmo-explorer`: the web reading, its client and MCP server, the
-# site contract and the unit command, as modules of one crate under `src/`. Each tool the tool host
+# shared web helper and the unit command, as modules of one crate under `src/`. Each tool the tool host
 # places is a member of its own under `tools/`, since each is an executable the host starts by its manifest.
 [workspace]
 members = [
@@ -39,12 +39,6 @@ hyper-util = { version = "0.1.21", features = ["client", "client-legacy", "clien
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "gif", "webp", "tiff"] }
 libc = "0.2.177"
 libsqlite3-sys = { version = "0.30.1", default-features = false }
-oxc_allocator = "=0.153.0"
-oxc_ast = "=0.153.0"
-oxc_ast_visit = "=0.153.0"
-oxc_parser = "=0.153.0"
-oxc_span = "=0.153.0"
-percent-encoding = "2.3.2"
 rand = "0.9.2"
 rav1d = { version = "1.1.0", default-features = false, features = ["bitdepth_8", "bitdepth_16"] }
 regex = "1.11.1"
@@ -56,8 +50,6 @@ schemars = "1.0.4"
 scraper = "0.25.0"
 serde = { version = "1.0.219", features = ["derive"] }
 serde_json = { version = "1.0.140", features = ["raw_value"] }
-serde_xmlrpc = "0.3.0-alpha.2"
-simplecss = "0.2.2"
 sqlx = { version = "0.8.6", default-features = false, features = ["sqlite", "runtime-tokio"] }
 tempfile = "3.20.0"
 tokio = { version = "1.53.3", features = ["fs", "io-std", "io-util", "macros", "net", "process", "rt", "rt-multi-thread", "signal", "sync", "test-util", "time"] }
@@ -70,7 +62,7 @@ yuv = "0.8.19"
 
 [package]
 name = "bmo-explorer"
-description = "Web reading as an upstream: its client, its MCP server, the web tools a tool host places and the site contract."
+description = "Web reading as an upstream: its client, its MCP server and the web tools a tool host places."
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
@@ -106,13 +98,6 @@ image.workspace = true
 libc.workspace = true
 # The store's busy handler, on the SQLite sqlx itself links, so a statement waits for another process's lock.
 libsqlite3-sys.workspace = true
-# A script's values read by the JavaScript parser.
-oxc_allocator.workspace = true
-oxc_ast.workspace = true
-oxc_ast_visit.workspace = true
-oxc_parser.workspace = true
-oxc_span.workspace = true
-percent-encoding.workspace = true
 rand.workspace = true
 regex.workspace = true
 # The MCP server a harness starts, on standard input and output.
@@ -126,10 +111,6 @@ schemars.workspace = true
 scraper.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-# A forum engine's XML-RPC answers.
-serde_xmlrpc.workspace = true
-# An element's inline style read for where it places a piece of text.
-simplecss.workspace = true
 # This repository's own store (docs/store.md).
 sqlx.workspace = true
 tokio.workspace = true

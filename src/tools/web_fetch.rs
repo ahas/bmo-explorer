@@ -1,9 +1,9 @@
 //! `web_fetch`, the web namespace's page reading (docs/web-access.md): a page a site tool the record holds
 //! claims answered by that tool through the host, and every other page read by the record's web helper.
 
-use crate::site::helper::{WebAsked, ask};
 use crate::tool::protocol::{CallBack, Sockets};
 use crate::tool::{Answer, Content, Hints, Served, Session, Tool};
+use crate::web_helper::asked::{WebAsked, ask};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::Value;

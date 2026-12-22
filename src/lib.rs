@@ -1,12 +1,10 @@
 //! Web reading as an upstream (docs/api.md): the client of the six operations and the MCP server over it, the
-//! web tools a tool host places, the shared web helper and the site contract.
+//! web tools a tool host places, the shared web helper and its socket.
 
 pub mod client;
 pub mod forms;
-pub mod import;
 pub mod mcp;
 pub mod openapi;
-pub mod site;
 pub mod store;
 pub mod tool;
 pub mod tools;

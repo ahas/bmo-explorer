@@ -1,4 +1,4 @@
-//! The forms a read of the web takes, shared by the web layer and the site contract: what a read failed
+//! The forms a read of the web takes, shared by the web layer and the web helper's socket: what a read failed
 //! with, what the search engines answered with and how that answer is written, the ceiling a page is cut
 //! to, what a fetched page is and the text a page is tidied to, and the time a read is stamped with
 //! (docs/web-access.md, docs/site-contract.md). This module stands below both, so a road crosses the web

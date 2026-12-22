@@ -15,8 +15,8 @@ use crate::web::error::{Failure, WebError, WebResult};
 use crate::web::pacing::{EngineHealth, EngineState, Pacing, store_failure};
 use engine::{Asked, Engine, EngineQuery, EngineRoads, Found, Outcome, Render, ask_engine, rest_ms};
 
-// The answer a search hands on, its counts and its rendering stand in the web's forms crate, below this layer
-// and the site contract, so a site tool reading through the engines answers as the search does.
+// The answer a search hands on, its counts and its rendering stand in the web's forms,
+// below this layer.
 pub use crate::forms::search::{
   DEFAULT_SEARCH_COUNT, ImageHit, ImageLicence, ImageResults, MAX_SEARCH_COUNT, SearchHit, SearchResults,
   render_search_results,

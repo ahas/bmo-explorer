@@ -2,8 +2,8 @@
 //! by the record's web helper, which holds the run's allowance and its close and ends the branches still running
 //! as the record ends.
 
-use crate::site::helper::{WebAsked, ask};
 use crate::tool::{Answer, Hints, NonEmpty, Served, Session, Tool};
+use crate::web_helper::asked::{WebAsked, ask};
 use schemars::JsonSchema;
 use serde::Deserialize;
 

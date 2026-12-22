@@ -1,7 +1,6 @@
 //! What a read of the web failed with, as every caller reads it: the kind of failure, the status and the
 //! address where they are known, and whether the real browser was tried after the direct read failed. It
-//! crosses a socket as it stands, a site tool's road answered by the web helper, so the site contract
-//! names these without the web layer.
+//! crosses the web helper's socket as it stands (docs/site-contract.md).
 
 use std::fmt;
 

@@ -1,7 +1,6 @@
 //! The part of a text an agent asked for, with where the rest starts: one page read whole and cut to the
-//! asked length, and the answer a fetch is written as. The web reading fetches through it and a site tool
-//! slices what the helper gave it the same way, so it stands with the web's forms, below the web layer and
-//! the site contract (docs/web-access.md, docs/site-contract.md).
+//! asked length, and the answer a fetch is written as. It stands with the
+//! web's forms, below the web layer (docs/web-access.md).
 
 use crate::forms::fetch::MAX_FETCH_CHARS;
 

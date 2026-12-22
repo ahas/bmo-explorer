@@ -1,8 +1,8 @@
 //! `web_search`, the web namespace's search (docs/web-access.md): the search engines asked directly, through
 //! the record's web helper, which holds the refusals the run has met.
 
-use crate::site::helper::{WebAsked, ask};
 use crate::tool::{Answer, Hints, NonEmpty, Served, Session, Tool};
+use crate::web_helper::asked::{WebAsked, ask};
 use schemars::JsonSchema;
 use serde::Deserialize;
 

@@ -18,8 +18,7 @@ use crate::web::jar::Jar;
 use crate::web::pacing::{Pacing, wait_for_host};
 use crate::web::pdf::{is_pdf, pdf_text};
 
-// The slice a fetch returns, the length it cuts to and the answer it writes are the web's forms, shared with
-// the site contract.
+// The slice a fetch returns, the length it cuts to and the answer it writes are the web's forms.
 pub use crate::forms::fetch::MAX_FETCH_CHARS;
 pub use crate::forms::slice::{DEFAULT_FETCH_CHARS, FetchSlice, render_slice, slice_content};
 

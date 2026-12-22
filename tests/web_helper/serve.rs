@@ -1,18 +1,16 @@
-use std::collections::BTreeMap;
 use std::net::IpAddr;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use bmo_explorer::site::contract::{Arrival, Reach};
-use bmo_explorer::site::helper::{HelperReach, WebAsked};
-use bmo_explorer::tool::protocol::{Sockets, ask_line};
-use bmo_explorer::tool::{Answer, Session};
+use bmo_explorer::tool::Answer;
+use bmo_explorer::tool::protocol::ask_line;
 use bmo_explorer::web::address::{Check, Lookup};
 use bmo_explorer::web::browser::road::Roads;
 use bmo_explorer::web::pacing::MemoryPacing;
 use bmo_explorer::web::session::{SessionParts, WebSession};
-use bmo_explorer::web::{Failure, WebError};
+use bmo_explorer::web::{Failure, WebError, WebResult};
+use bmo_explorer::web_helper::asked::{Arrival, PageHead, Rendered, WebAsked};
 use bmo_explorer::web_helper::run::WebRun;
 use tokio::net::UnixListener;
 
@@ -150,16 +148,8 @@ async fn a_line_that_does_not_read_is_answered_as_a_failure() {
   assert!(answer.plain().starts_with("ERROR: the web helper was asked what it does not read"));
 }
 
-// A placed site tool's reach, handed the socket as the host hands a call its helper.
-fn reach(socket: &std::path::Path) -> HelperReach {
-  let session = Session::default();
-
-  session.kept.get_or_keep(|| Sockets {
-    callback: None,
-    shared: BTreeMap::from([("web".to_owned(), socket.to_path_buf())]),
-  });
-
-  HelperReach::of(&session)
+async fn opening(socket: &std::path::Path, engine: bool) -> Option<String> {
+  ask_line(socket, &WebAsked::Opening { engine }).await.unwrap()
 }
 
 // A site tool's call is held to the search refusals where it reads through the engines (docs/site-contract.md,
@@ -175,18 +165,21 @@ async fn a_site_tool_s_call_is_refused_by_the_guard_the_helper_keeps() {
   let (_stopped_dir, stopped) = served(stopped).await;
   let (_open_dir, open) = served(run()).await;
 
-  assert_eq!(reach(&stopped).opening(true).await, Ok(Some(SEARCH_STOPPED.to_owned())));
-  assert_eq!(reach(&open).opening(true).await, Ok(None));
+  assert_eq!(opening(&stopped, true).await, Some(SEARCH_STOPPED.to_owned()));
+  assert_eq!(opening(&open, true).await, None);
 }
 
 #[tokio::test]
 async fn a_site_tool_s_outcome_is_answered_as_the_reading_answers_it() {
   let (_dir, socket) = served(run()).await;
-  let reach = reach(&socket);
-  let read = reach.ended(true, Ok("hits".into())).await;
-  let failed = reach
-    .ended(false, Err(WebError::new("example.org answered HTTP 503", Failure::Http)))
-    .await;
+  let ended = |engine, outcome| WebAsked::Ended { engine, outcome };
+  let read: Answer = ask_line(&socket, &ended(true, Ok("hits".into()))).await.unwrap();
+  let failed: Answer = ask_line(
+    &socket,
+    &ended(false, Err(WebError::new("example.org answered HTTP 503", Failure::Http))),
+  )
+  .await
+  .unwrap();
 
   assert_eq!((read.is_error, read.plain()), (false, "hits".to_owned()));
   assert_eq!(
@@ -203,11 +196,18 @@ async fn a_road_s_failure_reaches_the_tool_as_the_failure_it_met() {
     ..Research::default()
   }))
   .await;
-  let rendered = reach(&socket)
-    .rendered("https://example.org/a", false, Some(Arrival::default()))
-    .await
-    .unwrap_err();
-  let head = reach(&socket).head("not an address").await.unwrap_err();
+  let rendered = WebAsked::Rendered {
+    url: "https://example.org/a".into(),
+    fresh: false,
+    arrival: Some(Arrival::default()),
+  };
+  let rendered: WebResult<Rendered> = ask_line(&socket, &rendered).await.unwrap();
+  let rendered = rendered.unwrap_err();
+  let head = WebAsked::Head {
+    url: "not an address".into(),
+  };
+  let head: WebResult<PageHead> = ask_line(&socket, &head).await.unwrap();
+  let head = head.unwrap_err();
 
   assert_eq!(rendered.kind, Failure::Blocked);
   assert_eq!(
@@ -216,14 +216,6 @@ async fn a_road_s_failure_reaches_the_tool_as_the_failure_it_met() {
   );
   // An address that does not read is refused by the reading's address check before anything is sent.
   assert_eq!(head.kind, Failure::UnsafeAddress);
-}
-
-#[tokio::test]
-async fn a_road_asked_of_no_helper_fails_as_an_unavailable_program() {
-  let dir = tempfile::tempdir().unwrap();
-  let failed = reach(&dir.path().join("gone.sock")).head("https://example.org/").await.unwrap_err();
-
-  assert_eq!(failed.kind, Failure::BrowserUnavailable);
 }
 
 #[test]
@@ -465,9 +457,9 @@ async fn the_page_budget_holds_site_tools_and_fetches_alike() {
     raw: false,
   };
 
-  assert_eq!(reach(&socket).opening(false).await, Ok(None));
-  assert_eq!(reach(&socket).opening(true).await, Ok(None));
-  assert_eq!(reach(&socket).opening(false).await, Ok(Some(BUDGET_SPENT.to_owned())));
+  assert_eq!(opening(&socket, false).await, None);
+  assert_eq!(opening(&socket, true).await, None);
+  assert_eq!(opening(&socket, false).await, Some(BUDGET_SPENT.to_owned()));
 
   let spent: Answer = ask_line(&socket, &fetch).await.unwrap();
 
