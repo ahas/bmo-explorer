@@ -4,6 +4,7 @@
 //! stops, and whether a widget was let to move its piece at all. The clock is a standing one throughout, so a
 //! round's waits cost the test nothing.
 
+use crate::web::testing::StandingClock;
 use std::io::Cursor;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -14,7 +15,6 @@ use serde_json::{Value, json};
 
 use bmo_explorer::web::browser::challenge::{ASK, Bounds, Outcome, STAGE, STILL};
 use bmo_explorer::web::browser::*;
-use bmo_explorer::web::clock::StandingClock;
 use bmo_explorer::web::error::{Failure, WebError, WebResult};
 use bmo_explorer::web::vision::Vision;
 

@@ -4,7 +4,6 @@
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Now on the machine's own clock, in epoch milliseconds.
@@ -38,33 +37,4 @@ impl Clock for SystemClock {
 /// The clock every read takes where its caller hands none.
 pub fn system() -> Arc<dyn Clock> {
   Arc::new(SystemClock)
-}
-
-/// A clock a test moves: a wait moves it on by the wait's length and returns at once.
-#[derive(Default)]
-pub struct StandingClock {
-  at: AtomicU64,
-}
-
-impl StandingClock {
-  pub fn at(ms: u64) -> Arc<Self> {
-    Arc::new(Self {
-      at: AtomicU64::new(ms),
-    })
-  }
-
-  pub fn advance(&self, ms: u64) {
-    self.at.fetch_add(ms, Ordering::SeqCst);
-  }
-}
-
-impl Clock for StandingClock {
-  fn now(&self) -> u64 {
-    self.at.load(Ordering::SeqCst)
-  }
-
-  fn sleep(&self, ms: u64) -> Sleeping {
-    self.advance(ms);
-    Box::pin(std::future::ready(()))
-  }
 }

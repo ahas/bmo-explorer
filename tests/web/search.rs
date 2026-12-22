@@ -1,14 +1,15 @@
 //! The search and its engines, against engine answers as the engines sent them, cut down (fixtures/engines):
 //! a reading that stops matching the site fails here.
 
+use crate::web::testing::{MemoryPacing, StandingClock};
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::testing::{Web, answer, check, fixture, html};
 use bmo_explorer::web::browser::BrowserDocument;
-use bmo_explorer::web::clock::{Clock, StandingClock};
-use bmo_explorer::web::pacing::{MemoryPacing, Pacing, Route as RecipeRoute};
+use bmo_explorer::web::clock::Clock;
+use bmo_explorer::web::pacing::{Pacing, Route as RecipeRoute};
 use bmo_explorer::web::search::engine::*;
 use bmo_explorer::web::search::engines::*;
 use bmo_explorer::web::search::*;

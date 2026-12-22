@@ -1,3 +1,4 @@
+use crate::web::testing::{MemoryPacing, StandingClock};
 use std::net::IpAddr;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -7,7 +8,6 @@ use bmo_explorer::tool::Answer;
 use bmo_explorer::tool::protocol::ask_line;
 use bmo_explorer::web::address::{Check, Lookup};
 use bmo_explorer::web::browser::road::Roads;
-use bmo_explorer::web::pacing::MemoryPacing;
 use bmo_explorer::web::session::{SessionParts, WebSession};
 use bmo_explorer::web::{Failure, WebError, WebResult};
 use bmo_explorer::web_helper::asked::{Arrival, PageHead, Rendered, WebAsked};
@@ -248,7 +248,6 @@ fn what_a_tool_asks_reads_as_the_helper_reads_it() {
 // A record whose browser stands in, for the reads the browser answers.
 fn run_browsers(research: Research, browser: Arc<crate::web::testing::FakeBrowser>) -> Arc<WebRun> {
   use bmo_explorer::web::browser::BrowserFetcher;
-  use bmo_explorer::web::clock::StandingClock;
 
   let made: Arc<dyn BrowserFetcher> = browser;
 

@@ -9,6 +9,7 @@
 //! layer's own pinned proxy, the SOCKS5 road a connection is handed to, and the browser pool that decides
 //! which browser a read is given.
 
+use crate::web::testing::StandingClock;
 use bytes::Bytes;
 use http::{Method, Request, Response};
 use http_body_util::{BodyExt, Empty, Full};
@@ -32,7 +33,7 @@ use bmo_explorer::web::browser::road::{FILE, Roads};
 use bmo_explorer::web::browser::{
   Answer, Browser, BrowserDocument, FetchOptions, Gesture, PageWatch, Passage, Product, Running, UrlGuard,
 };
-use bmo_explorer::web::clock::{Clock, StandingClock};
+use bmo_explorer::web::clock::Clock;
 use bmo_explorer::web::error::{Failure, WebError, WebResult};
 
 use crate::web::testing::{asked, outbound_proxy};

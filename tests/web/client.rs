@@ -1,3 +1,4 @@
+use crate::web::testing::{MemoryPacing, StandingClock};
 use bmo_explorer::web::address::Check;
 use bmo_explorer::web::error::Failure;
 use bmo_explorer::web::jar::Jar;
@@ -11,8 +12,6 @@ use std::sync::Mutex;
 use url::Url;
 
 use bmo_explorer::web::client::*;
-use bmo_explorer::web::clock::StandingClock;
-use bmo_explorer::web::pacing::MemoryPacing;
 
 /// One answer of the script: its status, its headers and its body.
 pub type ScriptedAnswer = (u16, Vec<(&'static str, String)>, Vec<u8>);

@@ -1,5 +1,5 @@
+use crate::web::testing::StandingClock;
 use bmo_explorer::web::address::*;
-use bmo_explorer::web::clock::StandingClock;
 use bmo_explorer::web::error::Failure;
 use std::net::IpAddr;
 use std::pin::Pin;

@@ -1,3 +1,4 @@
+use crate::web::testing::StandingClock;
 use std::collections::{BTreeMap, HashMap};
 use std::future::Future;
 use std::net::IpAddr;
@@ -10,7 +11,6 @@ use bmo_explorer::tool::{DATA_ROOT_VARIABLE, Session};
 use bmo_explorer::web::address::{Check, Lookup, web_url};
 use bmo_explorer::web::browser::UrlGuard;
 use bmo_explorer::web::browser::road::{FILE, PLACE_VARIABLE, Roads, guard};
-use bmo_explorer::web::clock::StandingClock;
 use bmo_explorer::web::error::Failure;
 use bmo_explorer::web_helper::run::WebRun;
 

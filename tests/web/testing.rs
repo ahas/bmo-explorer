@@ -1,11 +1,12 @@
 //! What the tests of this crate stand on: a web answered by host, a resolver that names every host public,
-//! and a browser that answers with a page it was handed.
+//! a browser that answers with a page it was handed, a clock that stands until moved, and a store in memory.
 
 use std::collections::HashMap;
 use std::future::Future;
 use std::net::{IpAddr, SocketAddr};
 use std::pin::Pin;
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use bytes::Bytes;
 use futures_util::StreamExt;
@@ -37,8 +38,10 @@ pub fn cleared(rounds: u32) -> Attempt {
   }
 }
 use bmo_explorer::web::client::{Incoming, Outgoing, Transport};
-use bmo_explorer::web::clock::StandingClock;
+use bmo_explorer::web::clock::{Clock, Sleeping};
 use bmo_explorer::web::error::WebResult;
+use bmo_explorer::web::jar::StoredCookie;
+use bmo_explorer::web::pacing::{Boxed, EngineHealth, Pacing, Recipe};
 
 /// One answer: its status, its headers and its body.
 pub struct Answer {
@@ -584,4 +587,100 @@ pub async fn resolver(answers: HashMap<String, Vec<IpAddr>>) -> (u16, Kept) {
   });
 
   (port, kept)
+}
+
+/// A clock a test moves: a wait moves it on by the wait's length and returns at once.
+#[derive(Default)]
+pub struct StandingClock {
+  at: AtomicU64,
+}
+
+impl StandingClock {
+  pub fn at(ms: u64) -> Arc<Self> {
+    Arc::new(Self {
+      at: AtomicU64::new(ms),
+    })
+  }
+
+  pub fn advance(&self, ms: u64) {
+    self.at.fetch_add(ms, Ordering::SeqCst);
+  }
+}
+
+impl Clock for StandingClock {
+  fn now(&self) -> u64 {
+    self.at.load(Ordering::SeqCst)
+  }
+
+  fn sleep(&self, ms: u64) -> Sleeping {
+    self.advance(ms);
+    Box::pin(std::future::ready(()))
+  }
+}
+
+/// The store in memory, its cookie jars held as they were handed in.
+#[derive(Default)]
+pub struct MemoryPacing {
+  next: Mutex<HashMap<String, u64>>,
+  health: Mutex<HashMap<String, EngineHealth>>,
+  recipes: Mutex<HashMap<String, Recipe>>,
+  jars: Mutex<HashMap<String, Vec<StoredCookie>>>,
+}
+
+fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+  mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn done<T: Send + 'static>(value: T) -> Boxed<'static, T> {
+  Box::pin(std::future::ready(Ok(value)))
+}
+
+impl Pacing for MemoryPacing {
+  fn reserve(&self, key: &str, interval_ms: u64, now: u64) -> Boxed<'_, u64> {
+    let mut next = locked(&self.next);
+    let at = next.get(key).copied().unwrap_or(now).max(now);
+
+    next.insert(key.to_owned(), at + interval_ms);
+    done(at)
+  }
+
+  fn defer(&self, key: &str, until_ms: u64, now: u64) -> Boxed<'_, ()> {
+    let mut next = locked(&self.next);
+    let at = next.get(key).copied().unwrap_or(now).max(until_ms);
+
+    next.insert(key.to_owned(), at);
+    done(())
+  }
+
+  fn health(&self, engine: &str) -> Boxed<'_, Option<EngineHealth>> {
+    done(locked(&self.health).get(engine).cloned())
+  }
+
+  fn set_health(&self, health: EngineHealth) -> Boxed<'_, ()> {
+    locked(&self.health).insert(health.engine.clone(), health);
+    done(())
+  }
+
+  fn recipe(&self, engine: &str) -> Boxed<'_, Option<Recipe>> {
+    done(locked(&self.recipes).get(engine).cloned())
+  }
+
+  fn set_recipe(&self, recipe: Recipe) -> Boxed<'_, ()> {
+    locked(&self.recipes).insert(recipe.engine.clone(), recipe);
+    done(())
+  }
+
+  fn cookies(&self, engine: &str, now: u64) -> Boxed<'_, Vec<StoredCookie>> {
+    let alive = locked(&self.jars)
+      .get(engine)
+      .map(|jar| jar.iter().filter(|one| one.expires_at.is_none_or(|at| at > now)).cloned().collect())
+      .unwrap_or_default();
+
+    done(alive)
+  }
+
+  fn set_cookies(&self, engine: &str, cookies: Vec<StoredCookie>, _now: u64) -> Boxed<'_, ()> {
+    locked(&self.jars).insert(engine.to_owned(), cookies);
+    done(())
+  }
 }

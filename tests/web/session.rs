@@ -1,14 +1,14 @@
 //! One investigation's reading: slices, the session's cookies, and the fall back to the real browser.
 
+use crate::web::testing::{MemoryPacing, StandingClock};
 use std::sync::{Arc, Mutex};
 
 use super::testing::{FakeBrowser, Web, answer, check, cleared, pdf_of, stopped};
 use bmo_explorer::web::browser::road::Roads;
 use bmo_explorer::web::browser::{Arrived, ChallengeMark, Link};
 use bmo_explorer::web::browser::{BrowserDocument, BrowserFetcher, FetchOptions};
-use bmo_explorer::web::clock::{Clock, StandingClock};
+use bmo_explorer::web::clock::Clock;
 use bmo_explorer::web::error::Failure;
-use bmo_explorer::web::pacing::MemoryPacing;
 use bmo_explorer::web::session::*;
 
 fn rendered() -> BrowserDocument {

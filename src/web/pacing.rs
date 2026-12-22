@@ -1,13 +1,10 @@
 //! What the web layer keeps across processes in this repository's store (docs/web-access.md, 「Pacing」 and
 //! 「A block: diagnosis, remedy, one retry」; docs/store.md): each host's and each engine's next slot, each
-//! engine's health and recipe, and each engine's own cookie jar. One trait over the store's tables, and a
-//! store in memory for a caller with no data root and for tests.
+//! engine's health and recipe, and each engine's own cookie jar. One trait over the store's tables.
 
-use std::collections::HashMap;
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
-use std::sync::Mutex;
 
 use sqlx::sqlite::{SqliteConnection, SqliteRow};
 use sqlx::{Connection, Row};
@@ -159,73 +156,6 @@ fn kept_cookies(cookies: Vec<StoredCookie>, now: u64) -> Vec<StoredCookie> {
   }
 
   kept
-}
-
-/// The store in memory.
-#[derive(Default)]
-pub struct MemoryPacing {
-  next: Mutex<HashMap<String, u64>>,
-  health: Mutex<HashMap<String, EngineHealth>>,
-  recipes: Mutex<HashMap<String, Recipe>>,
-  jars: Mutex<HashMap<String, Vec<StoredCookie>>>,
-}
-
-fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-  mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
-impl Pacing for MemoryPacing {
-  fn reserve(&self, key: &str, interval_ms: u64, now: u64) -> Boxed<'_, u64> {
-    let mut next = locked(&self.next);
-    let at = next.get(key).copied().unwrap_or(now).max(now);
-
-    next.insert(key.to_owned(), at + interval_ms);
-    Box::pin(std::future::ready(Ok(at)))
-  }
-
-  fn defer(&self, key: &str, until_ms: u64, now: u64) -> Boxed<'_, ()> {
-    let mut next = locked(&self.next);
-    let at = next.get(key).copied().unwrap_or(now).max(until_ms);
-
-    next.insert(key.to_owned(), at);
-    Box::pin(std::future::ready(Ok(())))
-  }
-
-  fn health(&self, engine: &str) -> Boxed<'_, Option<EngineHealth>> {
-    let found = locked(&self.health).get(engine).cloned();
-
-    Box::pin(std::future::ready(Ok(found)))
-  }
-
-  fn set_health(&self, health: EngineHealth) -> Boxed<'_, ()> {
-    locked(&self.health).insert(health.engine.clone(), health);
-    Box::pin(std::future::ready(Ok(())))
-  }
-
-  fn recipe(&self, engine: &str) -> Boxed<'_, Option<Recipe>> {
-    let found = locked(&self.recipes).get(engine).cloned();
-
-    Box::pin(std::future::ready(Ok(found)))
-  }
-
-  fn set_recipe(&self, recipe: Recipe) -> Boxed<'_, ()> {
-    locked(&self.recipes).insert(recipe.engine.clone(), recipe);
-    Box::pin(std::future::ready(Ok(())))
-  }
-
-  fn cookies(&self, engine: &str, now: u64) -> Boxed<'_, Vec<StoredCookie>> {
-    let alive = locked(&self.jars)
-      .get(engine)
-      .map(|jar| jar.iter().filter(|one| one.expires_at.is_none_or(|at| at > now)).cloned().collect())
-      .unwrap_or_default();
-
-    Box::pin(std::future::ready(Ok(alive)))
-  }
-
-  fn set_cookies(&self, engine: &str, cookies: Vec<StoredCookie>, now: u64) -> Boxed<'_, ()> {
-    locked(&self.jars).insert(engine.to_owned(), kept_cookies(cookies, now));
-    Box::pin(std::future::ready(Ok(())))
-  }
 }
 
 /// The store over the tables of this repository's store at its place under the data root (docs/store.md):

@@ -1,5 +1,6 @@
+use crate::web::testing::StandingClock;
 use bmo_explorer::web::browser::*;
-use bmo_explorer::web::clock::{Clock, StandingClock};
+use bmo_explorer::web::clock::Clock;
 use bmo_explorer::web::error::Failure;
 use bmo_explorer::web::error::WebError;
 use serde_json::json;

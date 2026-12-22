@@ -1,6 +1,7 @@
 //! The client's tests (docs/api.md, 「The client」): each operation over the stand-in web, and the failures it
 //! answers in the wire format's error shape.
 
+use crate::web::testing::{MemoryPacing, StandingClock};
 use std::io::Cursor;
 use std::sync::Arc;
 
@@ -8,9 +9,7 @@ use base64::Engine;
 use bmo_explorer::client::{Explorer, ImageSearchInput, RasterInput, WebSearchInput};
 use bmo_explorer::web::browser::road::Roads;
 use bmo_explorer::web::browser::{BrowserDocument, BrowserFetcher};
-use bmo_explorer::web::clock::StandingClock;
 use bmo_explorer::web::identity::PREVIEWER_AGENT;
-use bmo_explorer::web::pacing::MemoryPacing;
 use bmo_explorer::web::session::{SessionParts, WebSession};
 
 use crate::web::testing::{FakeBrowser, Web, answer, check, fixture, html};

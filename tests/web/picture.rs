@@ -1,9 +1,8 @@
+use crate::web::testing::{MemoryPacing, StandingClock};
 use std::io::Cursor;
 use std::sync::Arc;
 
 use super::testing::{Web, answer, check};
-use bmo_explorer::web::clock::StandingClock;
-use bmo_explorer::web::pacing::MemoryPacing;
 use bmo_explorer::web::picture::*;
 
 fn png(width: u32, height: u32, alpha: bool) -> Vec<u8> {
