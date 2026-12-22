@@ -23,8 +23,6 @@ fn rendered() -> BrowserDocument {
       text: "Next".into(),
       url: "http://fixture.test/next".into(),
     }],
-    user_agent: "Chrome".into(),
-    webdriver: false,
     truncated: false,
     challenge: ChallengeMark::NotAttempted,
   }

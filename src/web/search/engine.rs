@@ -17,7 +17,7 @@ use url::Url;
 use crate::web::address::Check;
 use crate::web::browser::BrowserDocument;
 use crate::web::classify::{Disposition, Fetched, classify};
-use crate::web::client::{Direct, Transport};
+use crate::web::client::{Direct, Transport, decode};
 use crate::web::error::{Failure, WebError, WebResult};
 use crate::web::identity::{self, Presentation};
 use crate::web::jar::Jar;
@@ -176,7 +176,6 @@ pub trait Engine: Send + Sync {
 pub struct Declared {
   pub category: &'static str,
   pub korean_native: bool,
-  pub english_web: bool,
 }
 
 /// The roster's entry for an engine by its name.
@@ -190,7 +189,6 @@ pub fn declared(name: &str) -> Declared {
   Declared {
     category: entry.category.as_str(),
     korean_native: entry.korean_native,
-    english_web: entry.english_web,
   }
 }
 
@@ -535,17 +533,17 @@ pub async fn ask_engine(
       && jar.lock().await.header(&warm_url, clock.now()).is_none()
     {
       // A warm-up that fails leaves the request to answer for itself.
-      let _ = direct.document(warm).await;
+      let _ = direct.bytes(warm).await;
     }
 
-    let page = direct.document(&asked).await?;
+    let page = direct.bytes(&asked).await?;
 
     Ok(EngineAnswer {
       requested_url: asked,
       url: page.url,
       status: page.status,
+      body: decode(&page.bytes, &page.raw_content_type),
       content_type: page.content_type,
-      body: page.body,
       retry_after_ms: page.retry_after_ms,
     })
   };

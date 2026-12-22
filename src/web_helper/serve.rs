@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use crate::tool::protocol::{Asked, Handed};
 use crate::tool::{Answer, Content, Session};
-use crate::web::picture::{VIEWED_PICTURE_EDGE, fetch_raster, view};
+use crate::web::picture::{fetch_raster, view};
 use crate::web::search::{DEFAULT_SEARCH_COUNT, MAX_SEARCH_COUNT, render_search_results};
 use crate::web::slice::{DEFAULT_FETCH_CHARS, MAX_FETCH_CHARS, render_slice};
 use crate::web_helper::asked::WebAsked;
@@ -182,9 +182,6 @@ async fn picture(run: &WebRun, address: &str) -> Answer {
     Err(error) => run.failed(&error),
   }
 }
-
-// The viewer's description names its edge as the picture reading has it.
-const _: () = assert!(VIEWED_PICTURE_EDGE == 1568);
 
 /// One connection: one request read off its line, answered on one line; a line that does not read is
 /// answered as a failure. The asker holds its side open until it is answered, and an asker that ends it first

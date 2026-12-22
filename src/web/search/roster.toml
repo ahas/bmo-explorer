@@ -7,79 +7,66 @@
 name = "naver"
 category = "general"
 korean_native = true
-english_web = false
 
 [[engine]]
 name = "daum"
 category = "general"
 korean_native = true
-english_web = false
 
 [[engine]]
 name = "duckduckgo"
 category = "general"
 korean_native = false
-english_web = true
 
 [[engine]]
 name = "zapmeta"
 category = "general"
 korean_native = false
-english_web = true
 
 [[engine]]
 name = "yandex"
 category = "general"
 korean_native = false
-english_web = true
 
 [[engine]]
 name = "naver news"
 category = "news"
 korean_native = true
-english_web = false
 
 [[engine]]
 name = "daum news"
 category = "news"
 korean_native = true
-english_web = false
 
 [[engine]]
 name = "bing news"
 category = "news"
 korean_native = false
-english_web = true
 
 [[engine]]
 name = "openverse"
 category = "images"
 korean_native = false
-english_web = true
 
 [[engine]]
 name = "wikicommons.images"
 category = "images"
 korean_native = false
-english_web = true
 
 [[engine]]
 name = "unsplash"
 category = "images"
 korean_native = false
-english_web = true
 
 [[engine]]
 name = "github"
 category = "it"
 korean_native = false
-english_web = true
 
 [[engine]]
 name = "stackoverflow"
 category = "it"
 korean_native = false
-english_web = true
 
 # How long an engine rests after a refusal its one retry did not clear, in milliseconds: a failure that
 # is no refusal, a refusal of the network or one still standing in the real browser, and any other.

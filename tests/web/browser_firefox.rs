@@ -116,7 +116,6 @@ fn a_value_firefox_writes_is_read_as_plain_json() {
     "value": [
       ["url", { "type": "string", "value": "https://site.example/" }],
       ["links", { "type": "array", "value": [{ "type": "object", "value": [["text", { "type": "string", "value": "a" }]] }] }],
-      ["webdriver", { "type": "boolean", "value": false }],
       ["count", { "type": "number", "value": 3 }],
       ["odd", { "type": "number", "value": "NaN" }],
       ["node", { "type": "node", "sharedId": "x" }],
@@ -129,7 +128,6 @@ fn a_value_firefox_writes_is_read_as_plain_json() {
     json!({
       "url": "https://site.example/",
       "links": [{ "text": "a" }],
-      "webdriver": false,
       "count": 3,
       "odd": null,
       "node": null,

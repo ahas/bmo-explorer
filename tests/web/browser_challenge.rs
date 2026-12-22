@@ -214,8 +214,6 @@ impl Running for Scripted {
           "text": phase.text,
           "html": phase.html,
           "links": [],
-          "userAgent": "Firefox",
-          "webdriver": false,
           "truncated": false,
         }));
       }

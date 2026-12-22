@@ -72,7 +72,7 @@ fn check(names: Vec<(&'static str, IpAddr)>) -> Check {
 }
 
 #[tokio::test]
-async fn follows_redirects_itself_keeps_same_host_cookies_and_drops_sensitive_headers_across_origins() {
+async fn follows_redirects_itself_and_keeps_cookies_and_the_referer_s_path_to_their_own_origin() {
   let transport = Scripted {
     answers: Mutex::new(vec![
       (302, vec![("location", "/next".into()), ("set-cookie", "sid=1; Path=/".into())], vec![]),
@@ -85,19 +85,15 @@ async fn follows_redirects_itself_keeps_same_host_cookies_and_drops_sensitive_he
   let check = check(vec![("shop.example", public), ("other.example", "93.184.216.35".parse().unwrap())]);
   let store = MemoryPacing::default();
   let jar = tokio::sync::Mutex::new(Jar::default());
-  let mut direct = Direct::new(&store, &jar, &check, &transport);
-
-  direct.headers.push(("authorization".into(), "secret".into()));
-
-  let read = direct.document("https://shop.example/start").await.unwrap();
+  let direct = Direct::new(&store, &jar, &check, &transport);
+  let read = direct.bytes("https://shop.example/start").await.unwrap();
   let asked = transport.asked.lock().unwrap();
 
   assert_eq!(read.url, "https://other.example/land");
-  assert_eq!(read.body, "<p>done</p>");
+  assert_eq!(read.bytes, b"<p>done</p>");
   assert_eq!(asked[0].1, Some(public));
   assert_eq!(asked[1].2.get("cookie").unwrap(), "sid=1");
   assert_eq!(asked[1].2.get("referer").unwrap(), "https://shop.example/start");
-  assert!(asked[2].2.get("authorization").is_none());
   assert!(asked[2].2.get("cookie").is_none());
   assert_eq!(asked[2].2.get("referer").unwrap(), "https://shop.example/");
   assert_eq!(asked[2].2.get("sec-fetch-site").unwrap(), "cross-site");

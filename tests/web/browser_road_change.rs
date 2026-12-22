@@ -372,8 +372,6 @@ impl Running for Kept {
         "text": page.body,
         "html": format!("<html><body>{}</body></html>", page.body),
         "links": [],
-        "userAgent": "Firefox",
-        "webdriver": false,
         "truncated": false,
       }))
     })

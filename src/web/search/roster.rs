@@ -11,7 +11,6 @@ pub struct Engine {
   pub name: String,
   pub category: String,
   pub korean_native: bool,
-  pub english_web: bool,
 }
 
 #[derive(Debug, Deserialize)]

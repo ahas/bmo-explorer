@@ -278,8 +278,6 @@ fn forcing_page(
     text: text.into(),
     html: format!("<html><body><p>{text}</p></body></html>"),
     links: Vec::new(),
-    user_agent: "Chrome".into(),
-    webdriver: false,
     truncated: false,
     challenge,
   }

@@ -51,8 +51,6 @@ pub struct BrowserDocument {
   pub text: String,
   pub html: String,
   pub links: Vec<Link>,
-  pub user_agent: String,
-  pub webdriver: bool,
   pub truncated: bool,
   /// What the read's reasoning loop at a met challenge came to (「When the browser meets a challenge」).
   pub challenge: ChallengeMark,
@@ -402,8 +400,6 @@ fn snapshot_expression() -> String {
         const url = (link.href || \"\").slice(0, {LINK_FIELD_CAP});
         return text && url && !url.startsWith(\"javascript:\") ? [{{ text, url }}] : [];
       }}),
-      userAgent: navigator.userAgent,
-      webdriver: navigator.webdriver === true,
       truncated: (document.body ? document.body.innerText.length : 0) > {SNAPSHOT_CHARS} ||
         (document.documentElement ? document.documentElement.outerHTML.length : 0) > {SNAPSHOT_CHARS} ||
         document.links.length > {LINK_CAP}
@@ -427,10 +423,6 @@ struct Snapshot {
   html: String,
   #[serde(default)]
   links: Vec<Link>,
-  #[serde(default)]
-  user_agent: String,
-  #[serde(default)]
-  webdriver: bool,
   #[serde(default)]
   truncated: bool,
 }
@@ -545,8 +537,6 @@ impl Browser {
       text: snapshot.text,
       html: snapshot.html,
       links: snapshot.links,
-      user_agent: snapshot.user_agent,
-      webdriver: snapshot.webdriver,
       truncated: snapshot.truncated,
       challenge: ChallengeMark::NotAttempted,
     })

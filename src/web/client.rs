@@ -9,7 +9,7 @@ use std::sync::Arc;
 use bytes::Bytes;
 use futures_util::StreamExt;
 use futures_util::stream::BoxStream;
-use http::{HeaderMap, HeaderName, HeaderValue, Method};
+use http::{HeaderMap, HeaderValue, Method};
 use url::Url;
 
 use crate::web::address::{Check, SafeTarget, host_of};
@@ -97,18 +97,6 @@ pub struct DirectBytes {
   pub retry_after_ms: Option<u64>,
 }
 
-/// A response read as text.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DirectDocument {
-  pub url: String,
-  pub status: u16,
-  pub status_text: String,
-  pub content_type: String,
-  pub body: String,
-  pub truncated: bool,
-  pub retry_after_ms: Option<u64>,
-}
-
 /// Everything one direct request goes by.
 pub struct Direct<'a> {
   pub store: &'a dyn Pacing,
@@ -116,8 +104,6 @@ pub struct Direct<'a> {
   pub check: &'a Check,
   pub transport: &'a dyn Transport,
   pub interval_ms: u64,
-  /// Headers of the caller's own, which never replace the browser's.
-  pub headers: Vec<(String, String)>,
   pub presentation: Presentation,
   pub byte_cap: usize,
 }
@@ -135,7 +121,6 @@ impl<'a> Direct<'a> {
       check,
       transport,
       interval_ms: DIRECT_HOST_INTERVAL_MS,
-      headers: Vec::new(),
       presentation: Presentation::Browser(identity::DEFAULT),
       byte_cap: DIRECT_BYTE_CAP,
     }
@@ -166,8 +151,6 @@ fn fetch_site(first: &Url, previous: Option<&Url>, current: &Url) -> FetchSite {
     FetchSite::CrossSite
   }
 }
-
-const SENSITIVE: [&str; 5] = ["authorization", "proxy-authorization", "cookie", "origin", "referer"];
 
 fn redirect_status(status: u16) -> bool {
   matches!(status, 301 | 302 | 303 | 307 | 308)
@@ -218,21 +201,6 @@ impl Direct<'_> {
     self.send(Method::GET, value, None).await
   }
 
-  /// The page at `value`, as text.
-  pub async fn document(&self, value: &str) -> WebResult<DirectDocument> {
-    let read = self.bytes(value).await?;
-
-    Ok(DirectDocument {
-      body: decode(&read.bytes, &read.raw_content_type),
-      url: read.url,
-      status: read.status,
-      status_text: read.status_text,
-      content_type: read.content_type,
-      truncated: read.truncated,
-      retry_after_ms: read.retry_after_ms,
-    })
-  }
-
   /// One request, its redirects followed one hop at a time.
   pub async fn send(&self, method: Method, value: &str, body: Option<Vec<u8>>) -> WebResult<DirectBytes> {
     let clock = &*self.check.clock;
@@ -258,42 +226,23 @@ impl Direct<'_> {
         }
       }
 
-      // A caller may add credentials or an application header, but never turn the coherent browser identity
-      // back into a mixed one.
-      for (name, value) in &self.headers {
-        if let (Ok(name), Ok(value)) =
-          (HeaderName::try_from(name.to_lowercase()), HeaderValue::from_str(value))
-          && !headers.contains_key(&name)
-        {
-          headers.insert(name, value);
-        }
-      }
-
       if let Some(previous) = &previous {
-        if previous.origin() != current.origin() {
-          for name in SENSITIVE {
-            headers.remove(name);
-          }
+        // Another origin is told the origin it was reached from and no more.
+        let referer = if previous.origin() == current.origin() {
+          previous.to_string()
+        } else {
+          format!("{}/", origin_of(previous))
+        };
 
-          if let Ok(referer) = HeaderValue::from_str(&format!("{}/", origin_of(previous))) {
-            headers.insert("referer", referer);
-          }
-        } else if !headers.contains_key("referer")
-          && let Ok(referer) = HeaderValue::from_str(previous.as_str())
-        {
+        if let Ok(referer) = HeaderValue::from_str(&referer) {
           headers.insert("referer", referer);
         }
       }
 
-      if let Some(held) = self.jar.lock().await.header(&current, clock.now()) {
-        let joined = match headers.get("cookie").and_then(|supplied| supplied.to_str().ok()) {
-          Some(supplied) => format!("{supplied}; {held}"),
-          None => held,
-        };
-
-        if let Ok(value) = HeaderValue::from_str(&joined) {
-          headers.insert("cookie", value);
-        }
+      if let Some(held) = self.jar.lock().await.header(&current, clock.now())
+        && let Ok(value) = HeaderValue::from_str(&held)
+      {
+        headers.insert("cookie", value);
       }
 
       let literal = host_of(&current).parse::<IpAddr>().is_ok();
