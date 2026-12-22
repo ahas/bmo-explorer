@@ -9,10 +9,12 @@ use bmo_explorer::tool::protocol::PROTOCOL;
 use bmo_explorer::tools::{explorer, research, web_captcha, web_fetch, web_search};
 use serde_json::Value;
 
+// A folder, its tools, and the capabilities and system mark each of its entries declares.
+type Placed = (&'static str, &'static [&'static dyn Served], &'static [&'static str], bool);
+
 #[test]
 fn every_manifest_declares_its_tools_entries_schemas_and_rights() {
-  // The folder, its tools, and the capabilities and system mark each of its entries declares.
-  let folders: [(&str, &[&dyn Served], &[&str], bool); 5] = [
+  let folders: [Placed; 5] = [
     ("explorer", explorer::TOOLS, &[], true),
     ("research", research::TOOLS, &["web.branches"], false),
     ("web_captcha", web_captcha::TOOLS, &["web.read"], false),
