@@ -10,6 +10,7 @@ description = "Searches the web, reads the pages and pictures a search returns, 
 icon_name = "i-material-symbols-travel-explore-outline"
 categories = ["app"]
 repository = "https://github.com/ahas/bmo-explorer"
+category = "utilities"
 
 [contributes]
 apps = ["explorer"]
