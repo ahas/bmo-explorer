@@ -27,3 +27,12 @@ capabilities = ["web.branches"]
 [entry.listing]
 line = "- research — opens one research branch over an angle, a separate run with the web tools, and returns its working notes when it has finished; open several at once for a turn's angles"
 order = 4
+
+# What the run lines take of this tool (bmo-pocket's `docs/api.md`, 「`[[line]]`」).
+[[line]]
+name = "search"
+shown = ["web/research"]
+
+[[line]]
+name = "browse"
+shown = ["web/research"]

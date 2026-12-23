@@ -19,6 +19,7 @@ manual = "fetch_raster.md"
 input = "raster.json"
 hints = { read_only = true, open_world = true }
 system = true
+fills = ["web/raster"]
 
 [[entry]]
 namespace = "explorer"
@@ -29,6 +30,7 @@ input = "paced.json"
 output = "fetch_page.output.json"
 hints = { read_only = true, open_world = true }
 system = true
+fills = ["common/page"]
 
 [[entry]]
 namespace = "explorer"
@@ -39,6 +41,7 @@ input = "paced.json"
 output = "link_preview.output.json"
 hints = { read_only = true, open_world = true }
 system = true
+fills = ["web/link-preview"]
 
 [[entry]]
 namespace = "explorer"

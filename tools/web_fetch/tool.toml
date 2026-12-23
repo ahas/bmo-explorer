@@ -20,7 +20,27 @@ manual = "manual.md"
 input = "web_fetch.json"
 hints = { read_only = true, open_world = true }
 capabilities = ["web.read"]
+fills = ["common/web-read"]
 
 [entry.listing]
 line = "- web_fetch — one page's own text, read by the site tool that claims its address where one does, a PDF as its text, a long page in slices"
 order = 2
+
+# What the run lines take of this tool (bmo-pocket's `docs/api.md`, 「`[[line]]`」).
+[[line]]
+name = "chat"
+shown = ["web/web_fetch"]
+capabilities = ["web.read"]
+held = "web.pages"
+
+[[line]]
+name = "search"
+shown = ["web/web_fetch"]
+
+[[line]]
+name = "browse"
+shown = ["web/web_fetch"]
+
+[[line]]
+name = "worker"
+shown = ["web/web_fetch"]
