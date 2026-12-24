@@ -93,7 +93,8 @@ impl Route {
   }
 }
 
-/// How an engine is asked, as the last block that was cleared left it.
+/// How an engine is asked, as the last block that was cleared left it; its interval shortens again while the
+/// engine answers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Recipe {
   pub engine: String,
@@ -115,6 +116,11 @@ pub trait Pacing: Send + Sync {
   fn reserve(&self, key: &str, interval_ms: u64, now: u64) -> Boxed<'_, u64>;
   /// `key`'s next slot pushed back to `until_ms`, where it stood earlier.
   fn defer(&self, key: &str, until_ms: u64, now: u64) -> Boxed<'_, ()>;
+  /// The next slot of every key, given with its interval, whose turn falls within `within_ms` of the earliest
+  /// one among them, all taken at once; none for a later key, whose queue is left as it stands.
+  fn take_turns(&self, engines: &[(String, u64)], within_ms: u64, now: u64) -> Boxed<'_, Vec<Option<u64>>>;
+  /// The engine's recipe interval moved to `to_ms`, where it still stands at `from_ms`.
+  fn ease_interval(&self, engine: &str, from_ms: u64, to_ms: u64) -> Boxed<'_, ()>;
   fn health(&self, engine: &str) -> Boxed<'_, Option<EngineHealth>>;
   fn set_health(&self, health: EngineHealth) -> Boxed<'_, ()>;
   fn recipe(&self, engine: &str) -> Boxed<'_, Option<Recipe>>;
@@ -123,6 +129,15 @@ pub trait Pacing: Send + Sync {
   fn cookies(&self, engine: &str, now: u64) -> Boxed<'_, Vec<StoredCookie>>;
   /// The engine's whole jar, replaced: each cookie kept to its own expiry or the jar's lifetime.
   fn set_cookies(&self, engine: &str, cookies: Vec<StoredCookie>, now: u64) -> Boxed<'_, ()>;
+}
+
+/// The turns taken among queues whose next slots stand at `next_at`: each queue's own turn where it falls
+/// within `within_ms` of the earliest, none where it falls later.
+pub fn turns_within(next_at: &[u64], within_ms: u64, now: u64) -> Vec<Option<u64>> {
+  let turns = next_at.iter().map(|at| (*at).max(now));
+  let latest = turns.clone().min().unwrap_or(now).saturating_add(within_ms);
+
+  turns.map(|turn| (turn <= latest).then_some(turn)).collect()
 }
 
 // The cookies a jar may keep, each held to the jar's lifetime; a malformed or spent one is left out, and
@@ -250,6 +265,67 @@ impl Pacing for StorePacing {
       .execute(&mut store)
       .await
       .map_err(failed)?;
+
+      Ok(())
+    })
+  }
+
+  fn take_turns(&self, engines: &[(String, u64)], within_ms: u64, now: u64) -> Boxed<'_, Vec<Option<u64>>> {
+    let engines = engines.to_vec();
+
+    Box::pin(async move {
+      let mut store = self.open().await?;
+      // The write lock is held from before the first read, so no other process takes a turn in between.
+      let mut writing = store.begin_with("BEGIN IMMEDIATE").await.map_err(failed)?;
+      let mut next_at = Vec::with_capacity(engines.len());
+
+      for (key, _) in &engines {
+        let row = sqlx::query("SELECT next_at FROM web_host_pacing WHERE key = $1")
+          .bind(key)
+          .fetch_optional(&mut *writing)
+          .await
+          .map_err(failed)?;
+
+        next_at.push(row.map(|row| required(&row, "next_at")).transpose()?.unwrap_or(0));
+      }
+
+      let turns = turns_within(&next_at, within_ms, now);
+
+      for ((key, interval_ms), turn) in engines.iter().zip(&turns) {
+        let Some(turn) = turn else {
+          continue;
+        };
+
+        sqlx::query(
+          "INSERT INTO web_host_pacing (key, next_at, updated_at) VALUES ($1, $2, $3) \
+           ON CONFLICT (key) DO UPDATE SET next_at = excluded.next_at, updated_at = excluded.updated_at",
+        )
+        .bind(key)
+        .bind(whole(turn.saturating_add(*interval_ms)))
+        .bind(whole(now))
+        .execute(&mut *writing)
+        .await
+        .map_err(failed)?;
+      }
+
+      writing.commit().await.map_err(failed)?;
+      Ok(turns)
+    })
+  }
+
+  fn ease_interval(&self, engine: &str, from_ms: u64, to_ms: u64) -> Boxed<'_, ()> {
+    let engine = engine.to_owned();
+
+    Box::pin(async move {
+      let mut store = self.open().await?;
+
+      sqlx::query("UPDATE web_engine_recipe SET interval_ms = $3 WHERE engine = $1 AND interval_ms = $2")
+        .bind(&engine)
+        .bind(whole(from_ms))
+        .bind(whole(to_ms))
+        .execute(&mut store)
+        .await
+        .map_err(failed)?;
 
       Ok(())
     })

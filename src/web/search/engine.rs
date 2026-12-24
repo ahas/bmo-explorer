@@ -451,7 +451,8 @@ enum Read {
   Refused(Diagnosis),
 }
 
-/// One engine asked once, and once more with a remedy if it refused: what it answered, or why not.
+/// One engine asked once, and once more with a remedy if it refused — unless it names a wait longer than
+/// `MAX_ENGINE_INTERVAL_MS`: what it answered, or why not.
 pub async fn ask_engine(
   engine: &dyn Engine,
   query: &EngineQuery<'_>,
@@ -602,6 +603,16 @@ pub async fn ask_engine(
   };
   let diagnosis = match first {
     Read::Done(outcome) => {
+      if matches!(outcome, Outcome::Answered { .. }) && recipe.interval_ms > 0 {
+        let eased = recipe.interval_ms.saturating_mul(3) / 4;
+        let eased = if eased <= roads.interval_ms { 0 } else { eased };
+
+        store
+          .ease_interval(engine.name(), recipe.interval_ms, eased)
+          .await
+          .map_err(store_failure)?;
+      }
+
       keep_cookies().await?;
       return Ok(outcome);
     }
@@ -635,7 +646,18 @@ pub async fn ask_engine(
       .await
       .map_err(store_failure)?;
 
-    // The engine's own Retry-After is waited out, however long it is, before the one retry.
+    // A wait this long is not sat through: the refusal is answered, and the engine rests until it may be asked.
+    if retry_after_ms.is_some_and(|after| after > MAX_ENGINE_INTERVAL_MS) {
+      keep_cookies().await?;
+      return Ok(Outcome::Refused {
+        after_browser: recipe.route == Route::Browser,
+        diagnosis,
+        tried: Some(remedy),
+        retry_after_ms,
+        elapsed_ms: elapsed(),
+      });
+    }
+
     wait_for_host(store, &engine_key(engine), recipe.interval_ms, clock).await?;
   }
 

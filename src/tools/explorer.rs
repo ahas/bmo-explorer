@@ -58,6 +58,17 @@ impl Pacing for Paced {
     Box::pin(async move { self.store.defer(&key, until_ms, now).await })
   }
 
+  fn take_turns(&self, engines: &[(String, u64)], within_ms: u64, now: u64) -> Boxed<'_, Vec<Option<u64>>> {
+    let engines: Vec<(String, u64)> =
+      engines.iter().map(|(key, interval_ms)| (self.key(key), *interval_ms)).collect();
+
+    Box::pin(async move { self.store.take_turns(&engines, within_ms, now).await })
+  }
+
+  fn ease_interval(&self, engine: &str, from_ms: u64, to_ms: u64) -> Boxed<'_, ()> {
+    self.store.ease_interval(engine, from_ms, to_ms)
+  }
+
   fn health(&self, engine: &str) -> Boxed<'_, Option<EngineHealth>> {
     self.store.health(engine)
   }

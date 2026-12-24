@@ -42,14 +42,14 @@ Each engine's state as its last request left it (docs/web-access.md, 「Engine s
 
 ### `web_engine_recipe`
 
-How each engine is asked, as the last block that was cleared left it (docs/web-access.md, 「A block:
-diagnosis, remedy, one retry」).
+How each engine is asked, as the last block that was cleared left it; its interval shortens again while the
+engine answers (docs/web-access.md, 「A block: diagnosis, remedy, one retry」).
 
 | Column | Type | Meaning |
 |---|---|---|
 | `engine` | text | The engine, the key |
 | `identity` | text | The identity it is asked as |
-| `interval_ms` | integer | The least time between two of its requests |
+| `interval_ms` | integer | The least time between two of its requests, where longer than the record's engine gap; 0 for that gap |
 | `route` | text | `direct`, `alternate` or `browser` |
 | `warm_up` | integer | 1 where its warm-up page goes first |
 | `cause` | text, may be null | The cause that set the recipe |

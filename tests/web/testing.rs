@@ -41,7 +41,7 @@ use bmo_explorer::web::client::{Incoming, Outgoing, Transport};
 use bmo_explorer::web::clock::{Clock, Sleeping};
 use bmo_explorer::web::error::WebResult;
 use bmo_explorer::web::jar::StoredCookie;
-use bmo_explorer::web::pacing::{Boxed, EngineHealth, Pacing, Recipe};
+use bmo_explorer::web::pacing::{Boxed, EngineHealth, Pacing, Recipe, turns_within};
 
 /// One answer: its status, its headers and its body.
 pub struct Answer {
@@ -649,6 +649,30 @@ impl Pacing for MemoryPacing {
     let at = next.get(key).copied().unwrap_or(now).max(until_ms);
 
     next.insert(key.to_owned(), at);
+    done(())
+  }
+
+  fn take_turns(&self, engines: &[(String, u64)], within_ms: u64, now: u64) -> Boxed<'_, Vec<Option<u64>>> {
+    let mut next = locked(&self.next);
+    let next_at: Vec<u64> = engines.iter().map(|(key, _)| next.get(key).copied().unwrap_or(0)).collect();
+    let turns = turns_within(&next_at, within_ms, now);
+
+    for ((key, interval_ms), turn) in engines.iter().zip(&turns) {
+      if let Some(turn) = turn {
+        next.insert(key.clone(), turn + interval_ms);
+      }
+    }
+
+    done(turns)
+  }
+
+  fn ease_interval(&self, engine: &str, from_ms: u64, to_ms: u64) -> Boxed<'_, ()> {
+    if let Some(recipe) = locked(&self.recipes).get_mut(engine)
+      && recipe.interval_ms == from_ms
+    {
+      recipe.interval_ms = to_ms;
+    }
+
     done(())
   }
 

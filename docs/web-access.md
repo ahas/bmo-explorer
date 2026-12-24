@@ -686,8 +686,9 @@ Measured from the deployment's network with the engines' own forms of request:
 | `consent` | a consent wall standing in front of the results |
 
 - **The remedies, one per cause:**
-  - `rate` → **slow:** the engine's interval doubles, up to 60 seconds, and a longer `Retry-After`
-    is waited out.
+  - `rate` → **slow:** the engine's interval doubles, up to 60 seconds. A `Retry-After` of up to 60
+    seconds is waited out before the retry; a longer one is not: the request is not sent again, and the
+    engine rests until then.
   - `cookie` → **warm:** the engine's warm-up page is fetched first and its cookies carried.
   - `consent` → **warm**, or the real browser where the engine has no warm-up page.
   - `client-shape` → the first not yet in the engine's recipe of: **reidentify** (the next
@@ -695,16 +696,17 @@ Measured from the deployment's network with the engines' own forms of request:
   - `script-check` → the engine's **alternate** endpoint, else the real **browser**.
   - `network` → none. The web layer does not route around its own network; the cause is reported with
     its evidence.
-- **One retry.** A refused request is sent again once, with the remedy, in the same search. It is
-  never sent again after that in the same search.
+- **One retry.** A refused request is sent again once, with the remedy, in the same search — except
+  under a `Retry-After` longer than 60 seconds. It is never sent again after that in the same search.
 - **The recipe.** The remedy is written to the engine's recipe in this repository's store with its
   cause, its evidence and the time, whether or not the retry answers — so a block that comes back moves
   on to the next remedy rather than trying the same one again. The evidence is the status, the block
   wording that decided it, the header or cookie name that decided it, and the final address. Every later
   request to that engine starts from the recipe: its identity, its interval, its route (direct,
   alternate, browser) and its warm-up.
-- **A recipe is kept** until a later block moves it on. Deleting an engine's recipe row starts that
-  engine afresh.
+- **A recipe is kept** until a later block moves it on, except its interval: each search whose first
+  request is answered without a refusal cuts it to three quarters, and at the record's engine gap or
+  below it is dropped, leaving that gap. Deleting an engine's recipe row starts that engine afresh.
 - **When the retry answers,** the engine counts as healthy, and its state says which remedy cleared
   which cause.
 - **When the retry is refused too,** the engine rests (below), and the search names the engine, the
@@ -716,8 +718,8 @@ Measured from the deployment's network with the engines' own forms of request:
 
 ### Resting an engine
 
-- **When an engine rests:** its request was refused and the one retry did not answer, or it failed
-  outright.
+- **When an engine rests:** its request was refused and the one retry did not answer or was not sent,
+  or it failed outright.
   - The cause is written to this repository's store with the time.
   - The engine rests for that cause's length: `network` and a challenge still standing after the
     real browser, one hour; `rate` and `client-shape`, three minutes; any other failure — a `5xx`,

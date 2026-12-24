@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use super::testing::{Web, answer, check, fixture, html};
 use bmo_explorer::web::browser::BrowserDocument;
 use bmo_explorer::web::clock::Clock;
-use bmo_explorer::web::pacing::{Pacing, Route as RecipeRoute};
+use bmo_explorer::web::pacing::{Pacing, Recipe, Route as RecipeRoute};
 use bmo_explorer::web::search::engine::*;
 use bmo_explorer::web::search::engines::*;
 use bmo_explorer::web::search::*;
@@ -263,6 +263,68 @@ async fn a_rate_refusal_slows_the_engine_waits_out_retry_after_and_retries_once(
   assert_eq!((recipe.cause.as_deref(), recipe.interval_ms), (Some("rate"), 4_000));
   assert!(recipe.evidence.unwrap().contains("Retry-After 10 s"));
   assert!(clock.now() - 10_000 >= 10_000);
+}
+
+#[tokio::test]
+async fn a_slowed_engines_interval_shrinks_with_each_good_answer_and_grows_on_the_next_refusal() {
+  let zapmeta = engines_fixture("zapmeta.html");
+  let limited = Arc::new(AtomicBool::new(false));
+  let limit = limited.clone();
+  let web = general_web().route("www.zapmeta.com", move |_| {
+    if limit.swap(false, Ordering::SeqCst) {
+      answer(429, &[("content-type", "text/html")], b"<p>Too many requests</p>")
+    } else {
+      html(&zapmeta)
+    }
+  });
+  let store = MemoryPacing::default();
+  let clock = StandingClock::at(10_000);
+  let slowed = Recipe {
+    interval_ms: 8_000,
+    ..fresh_recipe(&ZapMeta, clock.now())
+  };
+
+  store.set_recipe(slowed).await.unwrap();
+
+  for eased in [6_000, 4_500, 3_375, 2_531, 0] {
+    ask("bun sqlite wal mode", "general", &web, &store, &clock, None).await;
+    assert_eq!(store.recipe("zapmeta").await.unwrap().unwrap().interval_ms, eased);
+    clock.advance(60_000);
+  }
+
+  limited.store(true, Ordering::SeqCst);
+  ask("bun sqlite wal mode", "general", &web, &store, &clock, None).await;
+  assert_eq!(store.recipe("zapmeta").await.unwrap().unwrap().interval_ms, 4_000);
+}
+
+#[tokio::test]
+async fn a_retry_after_longer_than_the_slowest_interval_rests_the_engine_unretried() {
+  const DAY_MS: u64 = 86_400_000;
+  let web = general_web().route("www.zapmeta.com", |_| {
+    answer(
+      429,
+      &[("content-type", "text/html"), ("retry-after", "86400")],
+      b"<p>Too many requests</p>",
+    )
+  });
+  let store = MemoryPacing::default();
+  let clock = StandingClock::at(10_000);
+  let zapmeta_asks = |web: &Web| web.asked().iter().filter(|one| one.host == "www.zapmeta.com").count();
+  let first = ask("bun sqlite wal mode", "general", &web, &store, &clock, None).await;
+  let health = store.health("zapmeta").await.unwrap().unwrap();
+
+  assert_eq!(zapmeta_asks(&web), 1);
+  assert!(first.unresponsive[0].starts_with("zapmeta (rate: HTTP 429, Retry-After 86400 s"));
+  assert!(health.suspended_until.unwrap() >= 10_000 + DAY_MS);
+  assert!(clock.now() < 10_000 + DAY_MS);
+
+  web.forget();
+  ask("bun sqlite wal mode", "general", &web, &store, &clock, None).await;
+  assert_eq!(zapmeta_asks(&web), 0);
+
+  clock.advance(DAY_MS);
+  ask("bun sqlite wal mode", "general", &web, &store, &clock, None).await;
+  assert_eq!(zapmeta_asks(&web), 1);
 }
 
 // Carried from packages/web/web.test.ts: an ordinary failure rests the engine briefly and is not called a refusal
