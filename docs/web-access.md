@@ -138,7 +138,8 @@
   connection of its own and holds it open until it is answered. When the call ends — it answered, the tool host
   ended it, or its caller went away — that connection closes, and the helper drops the read with everything
   under way for it: the request, its wait in a pacing queue or for a browser place, the browser's navigation, the PDF
-  reader, a branch request. A harness that cancels a call of the MCP server drops that call's read the same way.
+  reader, a branch request. A browser start that already holds its place is not dropped and runs to its end
+  (「Lifetime and cleanup」). A harness that cancels a call of the MCP server drops that call's read the same way.
 - **A site that takes the connection and never answers holds the read until its caller lets go of it.** Nothing
   here ends such a read on time.
 
@@ -401,6 +402,9 @@
   line it or its launcher wrote, so the failure names its cause. On a loaded machine a fresh display and
   browser can stand silent for seconds before they answer, where an idle machine answers in about half a
   second.
+- **A start outlives its read.** A start that holds its place goes on where the read that asked for it is let
+  go of: the next read uses that browser, and the idle end takes it where none comes.
+- **A read says when it is in line:** while it waits for the browser another read holds, or for a place.
 - **An idle browser ends.** A browser no read has used or waited for in three minutes, or the seconds
   `BMO_CHROME_IDLE_SECONDS` names (one that is not a number above 0 fails the start, naming it), is ended
   as at the end below and gives its place back; the next page in that session starts a fresh one, with fresh cookies

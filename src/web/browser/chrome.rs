@@ -15,7 +15,7 @@ use tokio::process::{Child, Command};
 
 use super::{
   Answer, Gesture, PageWatch, Product, Running, UrlGuard, accepts_dialog, display, fails_the_page, is_web,
-  locked, navigation_failure, places, profile, proxy, read_without_load, remote,
+  locked, machine_place, navigation_failure, places, profile, proxy, read_without_load, remote,
 };
 use crate::web::clock::now_ms;
 use crate::web::error::{Failure, WebError, WebResult};
@@ -130,7 +130,7 @@ struct ChromeRunning {
   proxy: proxy::PinnedProxy,
   connection: remote::Connection,
   watch: Arc<Lifecycle>,
-  _place: places::Place,
+  _place: Option<places::Place>,
 }
 
 // How often a navigation's wait looks whether its page's content has stood loaded long enough to be read
@@ -184,7 +184,8 @@ impl Chrome {
     Self { chrome }
   }
 
-  async fn started(&self, guard: &UrlGuard) -> WebResult<Box<dyn Running>> {
+  // A place for a start, where what a start runs stands on this machine.
+  async fn placed(&self) -> WebResult<Option<places::Place>> {
     let setpriv = display::setpriv();
 
     if !Path::new(&self.chrome).exists() || !Path::new(&setpriv).exists() {
@@ -194,13 +195,11 @@ impl Chrome {
       ));
     }
 
-    let paths = places::place_paths().map_err(|why| WebError::new(why, Failure::BrowserUnavailable))?;
-    let place = places::take_any(&paths).await.map_err(|why| {
-      WebError::new(
-        format!("No browser place on this machine can be taken: {why}"),
-        Failure::BrowserUnavailable,
-      )
-    })?;
+    machine_place().await.map(Some)
+  }
+
+  async fn started(&self, guard: &UrlGuard, place: Option<places::Place>) -> WebResult<Box<dyn Running>> {
+    let setpriv = display::setpriv();
     let temp = std::env::temp_dir();
 
     profile::reap_stale(&temp, now_ms(), &profile::LiveProcesses).await;
@@ -401,8 +400,16 @@ impl Chrome {
 }
 
 impl Product for Chrome {
-  fn start<'a>(&'a self, guard: &'a UrlGuard) -> Answer<'a, WebResult<Box<dyn Running>>> {
-    Box::pin(self.started(guard))
+  fn place(&self) -> Answer<'_, WebResult<Option<places::Place>>> {
+    Box::pin(self.placed())
+  }
+
+  fn start<'a>(
+    &'a self,
+    guard: &'a UrlGuard,
+    place: Option<places::Place>,
+  ) -> Answer<'a, WebResult<Box<dyn Running>>> {
+    Box::pin(self.started(guard, place))
   }
 }
 

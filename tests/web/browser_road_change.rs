@@ -28,6 +28,7 @@ use tokio::net::{TcpListener, TcpStream};
 
 use bmo_explorer::web::address::web_url;
 use bmo_explorer::web::browser::DocumentResponse;
+use bmo_explorer::web::browser::places::Place;
 use bmo_explorer::web::browser::proxy::{PinnedProxy, resolver_of, start as pinned};
 use bmo_explorer::web::browser::road::{FILE, Roads};
 use bmo_explorer::web::browser::{
@@ -418,11 +419,13 @@ fn unsupported() -> WebError {
 struct Standing {
   browsers: Arc<std::sync::Mutex<Vec<Arc<Log>>>>,
   gate: Arc<Gate>,
+  /// Holds a start part way.
+  starting: Arc<Gate>,
 }
 
 impl Product for Standing {
-  fn start<'a>(&'a self, guard: &'a UrlGuard) -> Answer<'a, WebResult<Box<dyn Running>>> {
-    let (browsers, gate) = (self.browsers.clone(), self.gate.clone());
+  fn start<'a>(&'a self, guard: &'a UrlGuard, _: Option<Place>) -> Answer<'a, WebResult<Box<dyn Running>>> {
+    let (browsers, gate, starting) = (self.browsers.clone(), self.gate.clone(), self.starting.clone());
 
     Box::pin(async move {
       let proxy = pinned(resolver_of(guard)).await.map_err(|why| {
@@ -433,6 +436,7 @@ impl Product for Standing {
       });
 
       browsers.lock().unwrap().push(log.clone());
+      starting.stand().await;
 
       Ok(Box::new(Kept::new(proxy, log, gate)) as Box<dyn Running>)
     })
@@ -448,6 +452,7 @@ struct Reading {
   browsers: Arc<std::sync::Mutex<Vec<Arc<Log>>>>,
   clock: Arc<StandingClock>,
   gate: Arc<Gate>,
+  starting: Arc<Gate>,
 }
 
 impl Reading {
@@ -457,11 +462,13 @@ impl Reading {
     let clock = StandingClock::at(AT);
     let browsers = Arc::new(std::sync::Mutex::new(Vec::new()));
     let gate = Arc::new(Gate::default());
+    let starting = Arc::new(Gate::default());
     let browser = Browser::new(
       placed(Roads::at(place.clone()), clock.clone()),
       Box::new(Standing {
         browsers: browsers.clone(),
         gate: gate.clone(),
+        starting: starting.clone(),
       }),
     );
 
@@ -472,6 +479,7 @@ impl Reading {
       browsers,
       clock,
       gate,
+      starting,
     }
   }
 
@@ -741,6 +749,61 @@ async fn a_read_that_waited_for_the_browser_is_placed_on_the_road_it_was_given_t
   reading.closed().await;
 }
 
+#[tokio::test]
+async fn a_read_behind_another_says_it_is_in_line_until_the_browser_is_its_own() {
+  let reading = Reading::begun();
+  let direct = origin(DIRECT).await;
+  let address = format!("https://site.example:{direct}/area");
+
+  reading.gate.arm();
+  let under_way = tokio::spawn(read_of(&reading, &address));
+  reading.gate.stood().await;
+
+  let said = Arc::new(std::sync::Mutex::new(Vec::new()));
+  let told = said.clone();
+  let options = FetchOptions {
+    in_line: Some(Arc::new(move |waiting| told.lock().unwrap().push(waiting))),
+    ..standing_options()
+  };
+  let (browser, asked) = (reading.browser.clone(), address.clone());
+  let queued = tokio::spawn(async move { browser.read(&asked, options).await });
+
+  for _ in 0..3 {
+    tokio::task::yield_now().await;
+  }
+
+  assert_eq!(*said.lock().unwrap(), [true]);
+
+  reading.gate.let_go();
+  under_way.await.unwrap().unwrap();
+  queued.await.unwrap().unwrap();
+  assert_eq!(*said.lock().unwrap(), [true, false]);
+
+  reading.closed().await;
+}
+
+#[tokio::test]
+async fn a_start_its_read_let_go_of_goes_on_and_serves_the_next_read() {
+  let reading = Reading::begun();
+  let direct = origin(DIRECT).await;
+  let address = format!("https://site.example:{direct}/area");
+
+  reading.starting.arm();
+  let let_go_of = tokio::spawn(read_of(&reading, &address));
+  reading.starting.stood().await;
+  let_go_of.abort();
+  assert!(let_go_of.await.unwrap_err().is_cancelled());
+
+  let next = tokio::spawn(read_of(&reading, &address));
+
+  reading.starting.let_go();
+
+  assert_eq!(next.await.unwrap().unwrap().text, format!("{DIRECT} /area"));
+  assert_eq!(started(&reading.browsers), 1);
+
+  reading.closed().await;
+}
+
 // A read whose address the check refuses never took a browser: the address is checked before one is started,
 // which is also where the road the read goes by is read.
 #[tokio::test]
@@ -759,6 +822,7 @@ async fn an_address_the_check_refuses_starts_no_browser() {
     Box::new(Standing {
       browsers: browsers.clone(),
       gate: Arc::new(Gate::default()),
+      starting: Arc::default(),
     }),
   );
 

@@ -338,7 +338,11 @@ fn script_failing_stage(text: &'static str) -> Arc<Scripted> {
 struct ScriptedStart(Arc<Scripted>);
 
 impl Product for ScriptedStart {
-  fn start<'a>(&'a self, _: &'a UrlGuard) -> Answer<'a, WebResult<Box<dyn Running>>> {
+  fn start<'a>(
+    &'a self,
+    _: &'a UrlGuard,
+    _: Option<places::Place>,
+  ) -> Answer<'a, WebResult<Box<dyn Running>>> {
     let script = self.0.clone();
 
     Box::pin(async move { Ok(Box::new(Started(script)) as Box<dyn Running>) })

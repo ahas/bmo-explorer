@@ -29,7 +29,8 @@ use tokio::task::JoinHandle;
 
 use super::{
   Answer, DocumentResponse, Gesture, PageWatch, Product, Running, UrlGuard, accepts_dialog, copy, display,
-  fails_the_page, is_web, locked, navigation_failure, places, profile, proxy, read_without_load, remote,
+  fails_the_page, is_web, locked, machine_place, navigation_failure, places, profile, proxy,
+  read_without_load, remote,
 };
 use crate::web::clock::now_ms;
 use crate::web::error::{Failure, WebError, WebResult};
@@ -504,13 +505,8 @@ impl Firefox {
     })
   }
 
-  async fn started(&self, guard: &UrlGuard) -> WebResult<Box<dyn Running>> {
+  async fn started(&self, guard: &UrlGuard, place: Option<places::Place>) -> WebResult<Box<dyn Running>> {
     let unavailable = |why: String| WebError::new(why, Failure::BrowserUnavailable);
-    let paths = places::place_paths().map_err(unavailable)?;
-    let place = places::take_any(&paths)
-      .await
-      .map_err(|why| unavailable(format!("No browser place on this machine can be taken: {why}")))?;
-
     copy::reap_stale(&self.profiles, &self.owner, now_ms(), &profile::LiveProcesses).await;
 
     let folder = copy::make(&self.owner, &self.profiles, &profile::LiveProcesses)
@@ -701,8 +697,16 @@ impl Firefox {
 }
 
 impl Product for Firefox {
-  fn start<'a>(&'a self, guard: &'a UrlGuard) -> Answer<'a, WebResult<Box<dyn Running>>> {
-    Box::pin(self.started(guard))
+  fn place(&self) -> Answer<'_, WebResult<Option<places::Place>>> {
+    Box::pin(async { machine_place().await.map(Some) })
+  }
+
+  fn start<'a>(
+    &'a self,
+    guard: &'a UrlGuard,
+    place: Option<places::Place>,
+  ) -> Answer<'a, WebResult<Box<dyn Running>>> {
+    Box::pin(self.started(guard, place))
   }
 }
 
@@ -762,7 +766,7 @@ struct FirefoxRunning {
   folder: PathBuf,
   profiles: PathBuf,
   owner: PathBuf,
-  _place: places::Place,
+  _place: Option<places::Place>,
 }
 
 impl FirefoxRunning {

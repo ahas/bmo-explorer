@@ -32,6 +32,7 @@ use std::time::Duration;
 
 use serde::Deserialize;
 use serde_json::Value;
+use tokio::sync::OwnedMutexGuard;
 use tokio::task::JoinHandle;
 
 use crate::web::classify::{Fetched, classify};
@@ -115,6 +116,8 @@ pub struct FetchOptions {
   /// The host's turn in its pacing queue, taken before the retried read opens the address again — every
   /// top-level navigation waits, the retry included; none where the road holds no queue of its own.
   pub pace: Option<Pace>,
+  /// Told as the read starts and stops standing in line for the browser; none where the caller does not ask.
+  pub in_line: Option<InLine>,
   /// The clock the attempt's waits stand on; the machine's own where none is handed, a test's otherwise.
   pub clock: Arc<dyn Clock>,
   /// How many rounds and how many milliseconds one read's challenge loop may take; its default where none is
@@ -131,6 +134,7 @@ impl Default for FetchOptions {
       arrived: None,
       solve_challenge: false,
       pace: None,
+      in_line: None,
       clock: clock::system(),
       bounds: challenge::Bounds::default(),
       vision: None,
@@ -169,6 +173,10 @@ pub fn accepts_dialog(kind: &str) -> bool {
 /// What a read waits for before a browser opens a page of a host: the host's turn in its pacing queue.
 pub type Pace = Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = WebResult<()>> + Send>> + Send + Sync>;
 
+/// What a read says as it waits for what another may hold — the browser it reads in, or a machine place for
+/// one: true as the wait begins, false once it is over.
+pub type InLine = Arc<dyn Fn(bool) + Send + Sync>;
+
 /// This machine's browser (docs/web-access.md, 「Which browser」): Firefox on a copy of the owner's profile, and
 /// no other, where the machine has one; Chrome on a temporary profile otherwise.
 pub fn on_this_machine(guard: UrlGuard) -> Arc<dyn BrowserFetcher> {
@@ -183,7 +191,28 @@ pub type Answer<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// A browser product: how one browser of it is started under a guard.
 pub trait Product: Send + Sync {
-  fn start<'a>(&'a self, guard: &'a UrlGuard) -> Answer<'a, WebResult<Box<dyn Running>>>;
+  /// The machine place one start is to hold, waited for however long every place stays taken; none where the
+  /// product takes none.
+  fn place(&self) -> Answer<'_, WebResult<Option<places::Place>>> {
+    Box::pin(async { Ok(None) })
+  }
+
+  /// One browser started, holding `place` for as long as it lives.
+  fn start<'a>(
+    &'a self,
+    guard: &'a UrlGuard,
+    place: Option<places::Place>,
+  ) -> Answer<'a, WebResult<Box<dyn Running>>>;
+}
+
+// The first free browser place of this machine, as a product that takes one answers it.
+async fn machine_place() -> WebResult<places::Place> {
+  let unavailable = |why: String| WebError::new(why, Failure::BrowserUnavailable);
+  let paths = places::place_paths().map_err(unavailable)?;
+
+  places::take_any(&paths)
+    .await
+    .map_err(|why| unavailable(format!("No browser place on this machine can be taken: {why}")))
 }
 
 /// One event of the pointer, at a point of the page's view in CSS pixels.
@@ -456,7 +485,7 @@ struct Inner {
   product: Box<dyn Product>,
   // The one browser this reading keeps, held while one piece of work drives it, so one navigation runs at a
   // time.
-  running: tokio::sync::Mutex<Option<Started>>,
+  running: Arc<tokio::sync::Mutex<Option<Started>>>,
   busy: AtomicUsize,
   idle: Mutex<Option<JoinHandle<()>>>,
   // The idle length the browser last started was held to.
@@ -477,7 +506,7 @@ impl Browser {
       inner: Arc::new(Inner {
         guard,
         product,
-        running: tokio::sync::Mutex::new(None),
+        running: Arc::default(),
         busy: AtomicUsize::new(0),
         idle: Mutex::new(None),
         idle_ms: AtomicU64::new(IDLE_MS),
@@ -489,12 +518,14 @@ impl Browser {
   // The browser this read drives, this read holding it: the one already running where it started under the road
   // this read is placed on, and a fresh one where none runs, where the running one is gone, or where the road has
   // changed — a browser of one road answers no read under another (docs/web-access.md, 「The browser's network
-  // path」).
-  async fn ensure<'a>(
+  // path」). A start that holds its place runs to its end even where its read is let go of, and hands the browser
+  // back held, for the next read.
+  async fn ensure(
     &self,
-    kept: &'a mut Option<Started>,
+    mut kept: OwnedMutexGuard<Option<Started>>,
     road: Option<Arc<road::Road>>,
-  ) -> WebResult<&'a dyn Running> {
+    in_line: &(dyn Fn(bool) + Send + Sync),
+  ) -> WebResult<OwnedMutexGuard<Option<Started>>> {
     if self.inner.closing.load(Ordering::SeqCst) {
       return Err(WebError::new("The browser session is closing", Failure::BrowserUnavailable));
     }
@@ -505,17 +536,29 @@ impl Browser {
       gone.running.shut_down().await;
     }
 
-    if kept.is_none() {
-      self.inner.idle_ms.store(idle_ms()?, Ordering::SeqCst);
-      *kept = Some(Started {
-        running: self.inner.product.start(&self.inner.guard).await?,
-        road,
-      });
+    if kept.is_some() {
+      return Ok(kept);
     }
 
-    let started = kept.as_ref().expect("a browser was just started");
+    self.inner.idle_ms.store(idle_ms()?, Ordering::SeqCst);
 
-    Ok(&*started.running)
+    in_line(true);
+    let place = self.inner.product.place().await;
+    in_line(false);
+
+    let place = place?;
+    let inner = self.inner.clone();
+
+    tokio::spawn(async move {
+      let running = inner.product.start(&inner.guard, place).await?;
+
+      *kept = Some(Started { running, road });
+      Ok(kept)
+    })
+    .await
+    .map_err(|why| {
+      WebError::new(format!("The browser's start did not finish: {why}"), Failure::BrowserUnavailable)
+    })?
   }
 
   async fn snapshot(running: &dyn Running) -> WebResult<BrowserDocument> {
@@ -693,6 +736,8 @@ impl Browser {
   /// stands this read's own: that check both refuses a read before any browser is started for it — and ends
   /// none — and answers the road this read goes by, which is the road the browser was started under or the one
   /// it gives way to (docs/web-access.md, 「The browser's network path」).
+  ///
+  /// A read its caller lets go of stops where it stands, except that a browser start holding its place goes on.
   pub async fn read(&self, url: &str, options: FetchOptions) -> WebResult<BrowserDocument> {
     self.inner.busy.fetch_add(1, Ordering::SeqCst);
 
@@ -702,11 +747,21 @@ impl Browser {
       idle.abort();
     }
 
-    let mut kept = self.inner.running.lock().await;
-    let road = (self.inner.guard)(url.to_owned()).await?.road;
-    let running = self.ensure(&mut kept, road).await?;
+    let in_line = |waiting| {
+      if let Some(told) = &options.in_line {
+        told(waiting);
+      }
+    };
 
-    self.navigate(running, url, &options).await
+    in_line(true);
+    let kept = self.inner.running.clone().lock_owned().await;
+    in_line(false);
+
+    let road = (self.inner.guard)(url.to_owned()).await?.road;
+    let kept = self.ensure(kept, road, &in_line).await?;
+    let started = kept.as_ref().expect("a browser stands ready");
+
+    self.navigate(&*started.running, url, &options).await
   }
 
   /// The browser ended for good, with everything started for it.
