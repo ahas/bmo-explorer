@@ -15,7 +15,7 @@ use serde_json::Value;
 use url::Url;
 
 use crate::web::address::Check;
-use crate::web::browser::BrowserDocument;
+use crate::web::browser::{BrowserDocument, InLine};
 use crate::web::classify::{Disposition, Fetched, classify};
 use crate::web::client::{Direct, Transport, decode};
 use crate::web::error::{Failure, WebError, WebResult};
@@ -405,8 +405,9 @@ pub fn engine_key(engine: &dyn Engine) -> String {
 }
 
 /// The real browser an engine's recipe may send it by, where the caller has one to lend.
-pub type Render =
-  Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = WebResult<BrowserDocument>> + Send>> + Send + Sync>;
+pub type Render = Arc<
+  dyn Fn(String, InLine) -> Pin<Box<dyn Future<Output = WebResult<BrowserDocument>> + Send>> + Send + Sync,
+>;
 
 /// Everything an engine is asked through.
 pub struct EngineRoads<'a> {
@@ -452,12 +453,14 @@ enum Read {
 }
 
 /// One engine asked once, and once more with a remedy if it refused — unless it names a wait longer than
-/// `MAX_ENGINE_INTERVAL_MS`: what it answered, or why not.
+/// `MAX_ENGINE_INTERVAL_MS`: what it answered, or why not. The first request goes at once, its turn in the
+/// engine's queue already the caller's; `in_line` is told as the engine waits behind others.
 pub async fn ask_engine(
   engine: &dyn Engine,
   query: &EngineQuery<'_>,
   roads: &EngineRoads<'_>,
   asked: Asked,
+  in_line: InLine,
 ) -> WebResult<Outcome> {
   let clock = &*roads.check.clock;
   let store = roads.store;
@@ -472,8 +475,6 @@ pub async fn ask_engine(
     .lock()
     .await
     .hold(&store.cookies(engine.name(), clock.now()).await.map_err(store_failure)?, clock.now());
-
-  wait_for_host(store, &engine_key(engine), roads.interval_ms.max(recipe.interval_ms), clock).await?;
 
   let started = clock.now();
   let elapsed = || clock.now().saturating_sub(started);
@@ -502,7 +503,7 @@ pub async fn ask_engine(
           Failure::BrowserUnavailable,
         ));
       };
-      let page = render(asked.clone()).await?;
+      let page = render(asked.clone(), in_line.clone()).await?;
 
       return Ok(EngineAnswer {
         requested_url: asked,
@@ -658,7 +659,10 @@ pub async fn ask_engine(
       });
     }
 
-    wait_for_host(store, &engine_key(engine), recipe.interval_ms, clock).await?;
+    in_line(true);
+    let waited = wait_for_host(store, &engine_key(engine), recipe.interval_ms, clock).await;
+    in_line(false);
+    waited?;
   }
 
   let second = match attempt(&recipe).await {

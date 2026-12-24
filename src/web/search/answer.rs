@@ -124,7 +124,7 @@ pub fn render_search_results(
   if !unresponsive.is_empty() {
     lines.push(String::new());
     lines.push(format!("ENGINE FAILURES: {}.", unresponsive.join(", ")));
-    lines.push("Each of these engines refused or failed as named beside it, with what was tried; the results above remain usable, but the search was degraded.".into());
+    lines.push("Each of these engines refused, failed or was not waited for, as named beside it, with what was tried; the results above remain usable, but the search was degraded.".into());
   }
 
   if !off_topic.is_empty() {

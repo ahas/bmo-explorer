@@ -99,6 +99,9 @@
   double the rate a host or an engine sees.
 - **A slot is waited for, however far off:** a request takes the next slot of its queue and starts when the
   slot comes. No request is turned away for the wait in front of it.
+  - A search takes its engines' first slots together, before it asks: only the engines whose slot falls
+    within the record's engine gap of the earliest one take theirs. A later engine's queue is left as it
+    stands, so no slot is taken that the search would not use soon (「Order and mixing」).
 - **`429` and `Retry-After`:**
   - When a page answers with them, that host's global time is pushed back: by the `Retry-After` it names, and
     by 5 seconds where a `429` names none.
@@ -139,7 +142,8 @@
   ended it, or its caller went away — that connection closes, and the helper drops the read with everything
   under way for it: the request, its wait in a pacing queue or for a browser place, the browser's navigation, the PDF
   reader, a branch request. A browser start that already holds its place is not dropped and runs to its end
-  (「Lifetime and cleanup」). A harness that cancels a call of the MCP server drops that call's read the same way.
+  (「Lifetime and cleanup」). A search drops an engine the same way once the others' answers are enough
+  (「Order and mixing」). A harness that cancels a call of the MCP server drops that call's read the same way.
 - **A site that takes the connection and never answers holds the read until its caller lets go of it.** Nothing
   here ends such a read on time.
 
@@ -636,8 +640,17 @@
 
 - **The query's language** is the one the search names; where it names none, a query written in Hangul is
   Korean and any other is asked in no language, so no engine is told one.
-- **Korean-native engines** are asked first for a Korean query and last for anything else.
-- **One engine per request,** each through its own engine queue.
+- **Korean-native engines** are listed first for a Korean query and last for anything else.
+- **One engine per request,** each through its own engine queue, and the engines that have their slot are
+  asked at once.
+- **A search ends on answers, never on time.** An engine has found something when it answered at least one
+  result on the query; it is in line while it waits for the browser, for a browser place or for the slot of
+  its retry. The search ends
+  - when every engine still out is in line and at least one has found something;
+  - when a single engine still out is not in line and two or more have found something.
+- **Where every engine still out is in line and none has found anything,** the engines left without a slot
+  take theirs in turn and are asked too; where there are none, the search waits for those in line.
+- **An engine put to rest while its slot was waited for** is not asked.
 - **The final list alternates** between the engines that answered, so one engine's first page never
   pushes out every other answer.
 
@@ -731,7 +744,8 @@ Measured from the deployment's network with the engines' own forms of request:
   - A longer `Retry-After` is followed.
   - A rest says when the engine is asked again; it never ends a request already under way.
 - **Not engine suspensions:** a search its caller let go of is no evidence that the engine blocked
-  anything, and writes nothing of the engine it was asking.
+  anything, and writes nothing of the engine it was asking. Neither is an engine a search ended without
+  (「Order and mixing」): no state and no rest is written for it.
 
 ### An engine answering off the query
 
@@ -764,6 +778,8 @@ Measured from the deployment's network with the engines' own forms of request:
 - **Wording:** a failed engine is named with what it did and what was tried, as in
   `naver (client-shape: HTTP 418 "…접속이 일시적으로 제한…"; tried reidentify)`, and a resting one
   with until when and why.
+- **An engine not waited for is named among the failures,** saying whether its slot was too far off to be
+  taken or the others had answered while it was still out.
 - **An off-query engine is named on its own line,** apart from the failures, and the text says the
   list is thinner than the count of engines suggests — so a run that finds nothing reports a search
   that ran short of engines rather than a web with nothing on it.

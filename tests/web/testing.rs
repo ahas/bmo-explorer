@@ -1,12 +1,13 @@
 //! What the tests of this crate stand on: a web answered by host, a resolver that names every host public,
 //! a browser that answers with a page it was handed, a clock that stands until moved, and a store in memory.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::net::{IpAddr, SocketAddr};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
 
 use bytes::Bytes;
 use futures_util::StreamExt;
@@ -73,6 +74,8 @@ pub struct Asked {
   pub path: String,
   pub user_agent: String,
   pub cookie: Option<String>,
+  /// When it was sent, on the runtime's clock.
+  pub at: tokio::time::Instant,
 }
 
 pub type Route = Box<dyn Fn(&Asked) -> Answer + Send + Sync>;
@@ -82,11 +85,25 @@ pub type Route = Box<dyn Fn(&Asked) -> Answer + Send + Sync>;
 pub struct Web {
   pub routes: HashMap<String, Route>,
   pub asked: Mutex<Vec<Asked>>,
+  /// The hosts that take a request and never answer it.
+  silent: HashSet<String>,
+  /// How long, on the runtime's clock, every answer takes.
+  latency: Duration,
 }
 
 impl Web {
   pub fn route(mut self, host: &str, route: impl Fn(&Asked) -> Answer + Send + Sync + 'static) -> Self {
     self.routes.insert(host.to_owned(), Box::new(route));
+    self
+  }
+
+  pub fn silent(mut self, host: &str) -> Self {
+    self.silent.insert(host.to_owned());
+    self
+  }
+
+  pub fn answering_after(mut self, latency: Duration) -> Self {
+    self.latency = latency;
     self
   }
 
@@ -109,6 +126,7 @@ impl Transport for Web {
       path: outgoing.url.path().to_owned(),
       user_agent: header(&outgoing.headers, "user-agent").unwrap_or_default(),
       cookie: header(&outgoing.headers, "cookie"),
+      at: tokio::time::Instant::now(),
     };
 
     self.asked.lock().unwrap().push(asked.clone());
@@ -123,7 +141,17 @@ impl Transport for Web {
       headers.append(name, HeaderValue::from_str(&value).unwrap());
     }
 
+    let (silent, latency) = (self.silent.contains(&asked.host), self.latency);
+
     Box::pin(async move {
+      if silent {
+        std::future::pending::<()>().await;
+      }
+
+      if !latency.is_zero() {
+        tokio::time::sleep(latency).await;
+      }
+
       Ok(Incoming {
         status: found.status,
         status_text: String::new(),
@@ -147,7 +175,7 @@ impl Lookup for Public {
 }
 
 /// The check every test reads through: public names on a standing clock.
-pub fn check(clock: Arc<StandingClock>) -> Check {
+pub fn check(clock: Arc<impl Clock + 'static>) -> Check {
   Check {
     allow_private: false,
     lookup: Arc::new(Public),
@@ -615,6 +643,32 @@ impl Clock for StandingClock {
   fn sleep(&self, ms: u64) -> Sleeping {
     self.advance(ms);
     Box::pin(std::future::ready(()))
+  }
+}
+
+/// A clock that goes with the runtime's, so waits under way at once pass together where the test's time is
+/// paused.
+pub struct RuntimeClock {
+  begun: tokio::time::Instant,
+  at: u64,
+}
+
+impl RuntimeClock {
+  pub fn at(ms: u64) -> Arc<Self> {
+    Arc::new(Self {
+      begun: tokio::time::Instant::now(),
+      at: ms,
+    })
+  }
+}
+
+impl Clock for RuntimeClock {
+  fn now(&self) -> u64 {
+    self.at + self.begun.elapsed().as_millis() as u64
+  }
+
+  fn sleep(&self, ms: u64) -> Sleeping {
+    Box::pin(tokio::time::sleep(Duration::from_millis(ms)))
   }
 }
 

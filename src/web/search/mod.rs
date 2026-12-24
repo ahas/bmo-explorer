@@ -1,6 +1,7 @@
-//! The web search (docs/web-access.md, 「Search engines」): every engine of the asked category asked through
-//! its own road, the Korean-native ones first for a Korean query, the answers measured against the query and
-//! mixed one from each engine in turn, and every engine's health written down.
+//! The web search (docs/web-access.md, 「Search engines」): the engines of the asked category asked at once,
+//! each through its own road, until the answers in hand are enough; the answers measured against the query,
+//! listed the Korean-native ones first for a Korean query and mixed one from each engine in turn, and the
+//! health of every engine that answered or failed written down.
 
 mod answer;
 pub mod engine;
@@ -9,12 +10,20 @@ pub mod roster;
 
 use std::collections::HashSet;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use futures_util::stream::FuturesUnordered;
+use futures_util::{FutureExt, StreamExt};
+use tokio::sync::Notify;
 
 use crate::web::address::Check;
+use crate::web::browser::{FetchOptions, InLine};
 use crate::web::client::Transport;
 use crate::web::error::{Failure, WebError, WebResult};
 use crate::web::pacing::{EngineHealth, EngineState, Pacing, store_failure};
-use engine::{Asked, Engine, EngineQuery, EngineRoads, Found, Outcome, Render, ask_engine, rest_ms};
+use engine::{
+  Asked, Engine, EngineQuery, EngineRoads, Found, Outcome, Render, ask_engine, engine_key, rest_ms,
+};
 
 pub use answer::{
   DEFAULT_SEARCH_COUNT, Hit, ImageResults, Licence, MAX_SEARCH_COUNT, Picture, SearchResults,
@@ -171,8 +180,8 @@ fn search_language(query: &str, asked: Option<&str>) -> Option<String> {
   }
 }
 
-/// Korean-native engines are asked first for a Korean query and last for any other, so the engine best
-/// placed to answer spends the search's time first.
+/// Korean-native engines come first for a Korean query and last for any other, so the engine best placed to
+/// answer is listed first.
 pub fn asking_order<T: Copy>(
   engines: &[T],
   korean_native: impl Fn(T) -> bool,
@@ -240,7 +249,7 @@ fn iso(ms: u64) -> String {
     .map_or_else(String::new, |at| at.to_rfc3339_opts(chrono::SecondsFormat::Millis, true))
 }
 
-/// One search: every engine of the category asked, and what came of each.
+/// One search: the engines of the category asked, and what came of each.
 pub async fn search_web(search: &Search<'_>, roads: &SearchRoads<'_>) -> WebResult<SearchResults> {
   let count = search.count.unwrap_or(DEFAULT_SEARCH_COUNT).clamp(1, MAX_SEARCH_COUNT);
   let category = search
@@ -264,7 +273,7 @@ pub async fn search_web(search: &Search<'_>, roads: &SearchRoads<'_>) -> WebResu
   })
 }
 
-/// One picture search: every image engine asked, each picture answered as the fields its source states.
+/// One picture search: the image engines asked, each picture answered as the fields its source states.
 pub async fn search_images(search: &Search<'_>, roads: &SearchRoads<'_>) -> WebResult<ImageResults> {
   let count = search.count.unwrap_or(DEFAULT_SEARCH_COUNT).clamp(1, MAX_SEARCH_COUNT);
   let category = search
@@ -312,232 +321,385 @@ struct AskAll {
   health: Vec<EngineHealth>,
 }
 
-/// Every engine of the roster asked for what the search wants, and what came of each.
+/// What a search has of one engine of its roster.
+struct Seen {
+  health: EngineHealth,
+  unresponsive: Option<String>,
+  off_topic: Option<String>,
+  text: Vec<Hit>,
+  images: Vec<Picture>,
+}
+
+impl Seen {
+  // An engine that gave this search nothing to list and nothing against it.
+  fn nothing(health: EngineHealth) -> Self {
+    Self {
+      health,
+      unresponsive: None,
+      off_topic: None,
+      text: Vec::new(),
+      images: Vec::new(),
+    }
+  }
+
+  fn unanswered(health: EngineHealth, why: String) -> Self {
+    Self {
+      unresponsive: Some(why),
+      ..Self::nothing(health)
+    }
+  }
+
+  fn found(&self) -> bool {
+    !self.text.is_empty() || !self.images.is_empty()
+  }
+}
+
+async fn health_now(store: &dyn Pacing, name: &str) -> WebResult<EngineHealth> {
+  Ok(
+    store
+      .health(name)
+      .await
+      .map_err(store_failure)?
+      .unwrap_or_else(|| EngineHealth::unknown(name)),
+  )
+}
+
+// Why an engine is not asked while it rests; none where it does not.
+fn resting(health: &EngineHealth, now: u64) -> Option<String> {
+  let until = health.suspended_until.filter(|until| *until > now)?;
+
+  (health.state == EngineState::Suspended).then(|| {
+    format!(
+      "{} (resting until {} after {})",
+      health.engine,
+      iso(until),
+      health.reason.as_deref().unwrap_or("a failure")
+    )
+  })
+}
+
+// What an engine's answer, or its want of one, means to the search that asked `query`.
+fn judge(name: &str, query: &str, outcome: Outcome, now: u64) -> Seen {
+  let health = |state, reason, elapsed_ms, result_count, suspended_until| EngineHealth {
+    engine: name.to_owned(),
+    state,
+    reason,
+    observed_at: Some(now),
+    suspended_until,
+    elapsed_ms: Some(elapsed_ms),
+    result_count,
+  };
+
+  match outcome {
+    Outcome::Failed { reason, elapsed_ms } => {
+      let why = format!("{name} ({reason})");
+      // A failure of the ordinary kind rests the engine briefly.
+      let until = now + rest_ms(None, false);
+
+      Seen::unanswered(health(EngineState::Suspended, Some(reason), elapsed_ms, None, Some(until)), why)
+    }
+    Outcome::Refused {
+      diagnosis,
+      tried,
+      after_browser,
+      retry_after_ms,
+      elapsed_ms,
+    } => {
+      let reason = format!(
+        "{}: {}; tried {}",
+        diagnosis.cause.name(),
+        diagnosis.evidence,
+        tried.map_or("nothing — no remedy on this road", |remedy| remedy.name())
+      );
+      let why = format!("{name} ({reason})");
+      let until = now + rest_ms(Some(diagnosis.cause), after_browser).max(retry_after_ms.unwrap_or(0));
+
+      Seen::unanswered(health(EngineState::Suspended, Some(reason), elapsed_ms, Some(0), Some(until)), why)
+    }
+    Outcome::Answered {
+      found,
+      elapsed_ms,
+      remedy,
+      diagnosis,
+    } => {
+      let (carried, text, images) = match found {
+        Found::Text(hits) => {
+          let found: Vec<Hit> = hits
+            .into_iter()
+            .map(|hit| Hit {
+              title: hit.title,
+              url: hit.url,
+              snippet: hit.snippet,
+              engine: name.to_owned(),
+            })
+            .collect();
+          let carried: Vec<String> =
+            found.iter().map(|hit| format!("{} {} {}", hit.title, hit.url, hit.snippet)).collect();
+
+          (carried, found, Vec::new())
+        }
+        Found::Images(images) => {
+          let found: Vec<Picture> = images
+            .into_iter()
+            .map(|image| Picture {
+              url: image.url,
+              page_url: image.page_url,
+              title: image.title,
+              creator: image.creator,
+              publisher: image.publisher,
+              width: image.width,
+              height: image.height,
+              media_type: image.media_type,
+              licence: image.licence,
+              engine: name.to_owned(),
+            })
+            .collect();
+          let carried: Vec<String> = found
+            .iter()
+            .map(|image| {
+              format!(
+                "{} {} {} {}",
+                image.title,
+                image.url,
+                image.page_url.as_deref().unwrap_or(""),
+                image.creator.as_deref().unwrap_or("")
+              )
+            })
+            .collect();
+
+          (carried, Vec::new(), found)
+        }
+      };
+      let count = Some(carried.len() as u64);
+
+      // An engine answering something other than what it was asked is kept out of the merged list: its pages
+      // are not partial results, they are another query's.
+      if let Some(wandered) = off_topic_terms(query, &carried) {
+        return Seen {
+          off_topic: Some(format!("{name} ({wandered})")),
+          ..Seen::nothing(health(EngineState::Degraded, Some(wandered), elapsed_ms, count, None))
+        };
+      }
+
+      let cleared = match (remedy, diagnosis) {
+        (Some(remedy), Some(diagnosis)) => {
+          Some(format!("answered after {} for {}", remedy.name(), diagnosis.cause.name()))
+        }
+        _ => None,
+      };
+
+      Seen {
+        text,
+        images,
+        ..Seen::nothing(health(EngineState::Healthy, cleared, elapsed_ms, count, None))
+      }
+    }
+  }
+}
+
+/// What every engine of one search is asked with.
+struct Asking<'a> {
+  query: EngineQuery<'a>,
+  roads: EngineRoads<'a>,
+  asked: Asked,
+}
+
+// The engine asked when its turn comes, and what came of it written down.
+async fn ask_in_turn(
+  at: usize,
+  engine: &dyn Engine,
+  turn: u64,
+  asking: &Asking<'_>,
+  in_line: InLine,
+) -> WebResult<(usize, Seen)> {
+  let store = asking.roads.store;
+  let clock = &*asking.roads.check.clock;
+  let name = engine.name();
+  let wait = turn.saturating_sub(clock.now());
+
+  if wait > 0 {
+    clock.sleep(wait).await;
+
+    // Another search may have put the engine to rest while this one waited for its turn.
+    let health = health_now(store, name).await?;
+
+    if let Some(why) = resting(&health, clock.now()) {
+      return Ok((at, Seen::unanswered(health, why)));
+    }
+  }
+
+  let outcome = ask_engine(engine, &asking.query, &asking.roads, asking.asked, in_line).await?;
+  let mut seen = judge(name, asking.query.query, outcome, clock.now());
+
+  seen.health = observed(store, seen.health).await?;
+  Ok((at, seen))
+}
+
+// The turns handed to those of `unasked` whose queues are free soonest, which leave it, as the resting ones do
+// with what is seen of them; each one's health as it stood is kept in `prior`.
+async fn take_turns(
+  engines: &[&dyn Engine],
+  unasked: &mut Vec<usize>,
+  prior: &mut [EngineHealth],
+  seen: &mut [Option<Seen>],
+  roads: &EngineRoads<'_>,
+) -> WebResult<Vec<(usize, u64)>> {
+  let now = roads.check.clock.now();
+  let mut free = Vec::new();
+  let mut queues = Vec::new();
+
+  for at in std::mem::take(unasked) {
+    let engine = engines[at];
+
+    prior[at] = health_now(roads.store, engine.name()).await?;
+
+    if let Some(why) = resting(&prior[at], now) {
+      seen[at] = Some(Seen::unanswered(prior[at].clone(), why));
+      continue;
+    }
+
+    let recipe = roads.store.recipe(engine.name()).await.map_err(store_failure)?;
+    let interval_ms = roads.interval_ms.max(recipe.map_or(0, |recipe| recipe.interval_ms));
+
+    free.push(at);
+    queues.push((engine_key(engine), interval_ms));
+  }
+
+  let turns = roads.store.take_turns(&queues, roads.interval_ms, now).await.map_err(store_failure)?;
+  let mut taken = Vec::new();
+
+  for (at, turn) in free.into_iter().zip(turns) {
+    match turn {
+      Some(turn) => taken.push((at, turn)),
+      None => unasked.push(at),
+    }
+  }
+
+  Ok(taken)
+}
+
+/// The engines of the roster asked at once for what the search wants, and what came of each, in the order they
+/// are listed. The search waits for another engine's answer only while what it holds is not enough, and never
+/// by the time (docs/web-access.md, 「Order and mixing」).
 async fn ask_all(
   roster: Vec<&'static dyn Engine>,
   search: &Search<'_>,
   roads: &SearchRoads<'_>,
   asked: Asked,
 ) -> WebResult<AskAll> {
-  let clock = &*roads.check.clock;
   let language = search_language(search.query, search.language);
-  let engine_roads = EngineRoads {
-    store: roads.store,
-    interval_ms: search.engine_interval_ms.unwrap_or(SEARCH_ENGINE_INTERVAL_MS),
-    check: roads.check,
-    transport: roads.transport,
-    render: roads.render.clone(),
-  };
-  let mut all = AskAll::default();
-  let health_of =
-    |engine: &str, state, reason: Option<String>, elapsed_ms, result_count, suspended_until| EngineHealth {
-      engine: engine.to_owned(),
-      state,
-      reason,
-      observed_at: Some(clock.now()),
-      suspended_until,
-      elapsed_ms,
-      result_count,
-    };
-
-  for engine in asking_order(&roster, |one| engine::declared(one.name()).korean_native, language.as_deref())
-  {
-    let name = engine.name();
-    let prior = roads
-      .store
-      .health(name)
-      .await
-      .map_err(store_failure)?
-      .unwrap_or_else(|| EngineHealth::unknown(name));
-
-    if prior.state == EngineState::Suspended
-      && let Some(until) = prior.suspended_until.filter(|until| *until > clock.now())
-    {
-      all.unresponsive.push(format!(
-        "{name} (resting until {} after {})",
-        iso(until),
-        prior.reason.as_deref().unwrap_or("a failure")
-      ));
-      all.health.push(prior);
-      continue;
-    }
-
-    let query = EngineQuery {
+  let engines =
+    asking_order(&roster, |one| engine::declared(one.name()).korean_native, language.as_deref());
+  let asking = Asking {
+    query: EngineQuery {
       query: search.query,
       language: language.as_deref(),
       count: MAX_SEARCH_COUNT,
-    };
+    },
+    roads: EngineRoads {
+      store: roads.store,
+      interval_ms: search.engine_interval_ms.unwrap_or(SEARCH_ENGINE_INTERVAL_MS),
+      check: roads.check,
+      transport: roads.transport,
+      render: roads.render.clone(),
+    },
+    asked,
+  };
+  let mut seen: Vec<Option<Seen>> = engines.iter().map(|_| None).collect();
+  let mut prior: Vec<EngineHealth> =
+    engines.iter().map(|engine| EngineHealth::unknown(engine.name())).collect();
+  let mut unasked: Vec<usize> = (0..engines.len()).collect();
+  let in_line: Vec<Arc<AtomicBool>> = engines.iter().map(|_| Arc::default()).collect();
+  let changed = Arc::new(Notify::new());
+  let mut running = FuturesUnordered::new();
+  let mut take = true;
 
-    match ask_engine(engine, &query, &engine_roads, asked).await? {
-      Outcome::Failed { reason, elapsed_ms } => {
-        // A failure of the ordinary kind rests the engine briefly.
-        let seen = health_of(
-          name,
-          EngineState::Suspended,
-          Some(reason.clone()),
-          Some(elapsed_ms),
-          None,
-          Some(clock.now() + rest_ms(None, false)),
-        );
+  loop {
+    if take {
+      for (at, turn) in take_turns(&engines, &mut unasked, &mut prior, &mut seen, &asking.roads).await? {
+        let told = told_in_line(in_line[at].clone(), changed.clone());
 
-        all.health.push(observed(roads.store, seen).await?);
-        all.unresponsive.push(format!("{name} ({reason})"));
+        running.push(ask_in_turn(at, engines[at], turn, &asking, told));
       }
-      Outcome::Refused {
-        diagnosis,
-        tried,
-        after_browser,
-        retry_after_ms,
-        elapsed_ms,
-      } => {
-        let reason = format!(
-          "{}: {}; tried {}",
-          diagnosis.cause.name(),
-          diagnosis.evidence,
-          tried.map_or("nothing — no remedy on this road", |remedy| remedy.name())
-        );
-        let until =
-          clock.now() + rest_ms(Some(diagnosis.cause), after_browser).max(retry_after_ms.unwrap_or(0));
 
-        all.health.push(
-          observed(
-            roads.store,
-            health_of(
-              name,
-              EngineState::Suspended,
-              Some(reason.clone()),
-              Some(elapsed_ms),
-              Some(0),
-              Some(until),
-            ),
-          )
-          .await?,
-        );
-        all.unresponsive.push(format!("{name} ({reason})"));
+      take = false;
+    }
+
+    // Every answer already there is taken in before the search looks at what it holds.
+    while let Some(Some(answered)) = running.next().now_or_never() {
+      let (at, one) = answered?;
+
+      seen[at] = Some(one);
+    }
+
+    let found = seen.iter().flatten().filter(|one| one.found()).count();
+    let at_work = (0..engines.len())
+      .filter(|at| seen[*at].is_none() && !unasked.contains(at) && !in_line[*at].load(Ordering::SeqCst))
+      .count();
+
+    if (found >= 1 && at_work == 0) || (found >= 2 && at_work == 1) {
+      break;
+    }
+
+    if at_work == 0 && !unasked.is_empty() {
+      take = true;
+      continue;
+    }
+
+    if running.is_empty() {
+      break;
+    }
+
+    tokio::select! {
+      Some(answered) = running.next() => {
+        let (at, one) = answered?;
+
+        seen[at] = Some(one);
       }
-      Outcome::Answered {
-        found,
-        elapsed_ms,
-        remedy,
-        diagnosis,
-      } => {
-        let (carried, text, images) = match found {
-          Found::Text(hits) => {
-            let found: Vec<Hit> = hits
-              .into_iter()
-              .map(|hit| Hit {
-                title: hit.title,
-                url: hit.url,
-                snippet: hit.snippet,
-                engine: name.to_owned(),
-              })
-              .collect();
-            let carried: Vec<String> =
-              found.iter().map(|hit| format!("{} {} {}", hit.title, hit.url, hit.snippet)).collect();
-
-            (carried, Some(found), None)
-          }
-          Found::Images(images) => {
-            let found: Vec<Picture> = images
-              .into_iter()
-              .map(|image| Picture {
-                url: image.url,
-                page_url: image.page_url,
-                title: image.title,
-                creator: image.creator,
-                publisher: image.publisher,
-                width: image.width,
-                height: image.height,
-                media_type: image.media_type,
-                licence: image.licence,
-                engine: name.to_owned(),
-              })
-              .collect();
-            let carried: Vec<String> = found
-              .iter()
-              .map(|image| {
-                format!(
-                  "{} {} {} {}",
-                  image.title,
-                  image.url,
-                  image.page_url.as_deref().unwrap_or(""),
-                  image.creator.as_deref().unwrap_or("")
-                )
-              })
-              .collect();
-
-            (carried, None, Some(found))
-          }
-        };
-
-        // An engine answering something other than what it was asked is kept out of the merged list: its pages
-        // are not partial results, they are another query's.
-        if let Some(wandered) = off_topic_terms(search.query, &carried) {
-          all.health.push(
-            observed(
-              roads.store,
-              health_of(
-                name,
-                EngineState::Degraded,
-                Some(wandered.clone()),
-                Some(elapsed_ms),
-                Some(carried.len() as u64),
-                None,
-              ),
-            )
-            .await?,
-          );
-          all.off_topic.push(format!("{name} ({wandered})"));
-          continue;
-        }
-
-        let cleared = match (remedy, diagnosis) {
-          (Some(remedy), Some(diagnosis)) => {
-            Some(format!("answered after {} for {}", remedy.name(), diagnosis.cause.name()))
-          }
-          _ => None,
-        };
-
-        all.health.push(
-          observed(
-            roads.store,
-            health_of(
-              name,
-              EngineState::Healthy,
-              cleared,
-              Some(elapsed_ms),
-              Some(carried.len() as u64),
-              None,
-            ),
-          )
-          .await?,
-        );
-
-        if let Some(hits) = text {
-          all.text.push(hits);
-        }
-
-        if let Some(hits) = images {
-          all.images.push(hits);
-        }
-      }
+      () = changed.notified() => {}
     }
   }
 
-  let mut seen = HashSet::new();
+  let mut all = AskAll::default();
 
-  all.unresponsive.retain(|one| seen.insert(one.clone()));
-  seen.clear();
-  all.off_topic.retain(|one| seen.insert(one.clone()));
+  for (at, (one, health)) in seen.into_iter().zip(prior).enumerate() {
+    let one = one.unwrap_or_else(|| {
+      let why = if unasked.contains(&at) {
+        "its next turn was too far off"
+      } else {
+        "the other engines had answered"
+      };
+
+      Seen::unanswered(health, format!("{} (not waited for: {why})", engines[at].name()))
+    });
+
+    all.health.push(one.health);
+    all.unresponsive.extend(one.unresponsive);
+    all.off_topic.extend(one.off_topic);
+    all.text.push(one.text);
+    all.images.push(one.images);
+  }
 
   Ok(all)
 }
 
+// What an engine's waits behind others are told to: the flag the search reads, and the search woken to read it.
+fn told_in_line(flag: Arc<AtomicBool>, changed: Arc<Notify>) -> InLine {
+  Arc::new(move |waiting| {
+    flag.store(waiting, Ordering::SeqCst);
+    changed.notify_one();
+  })
+}
+
 /// The render road a search lends its engines, out of a session.
 pub fn render_through(session: Arc<crate::web::session::WebSession>) -> Render {
-  Arc::new(move |url: String| {
+  Arc::new(move |url: String, in_line: InLine| {
     let session = session.clone();
+    let options = FetchOptions {
+      in_line: Some(in_line),
+      ..FetchOptions::default()
+    };
 
-    Box::pin(async move { session.render(&url, false, crate::web::browser::FetchOptions::default()).await })
+    Box::pin(async move { session.render(&url, false, options).await })
   })
 }

@@ -1,10 +1,11 @@
 //! The search and its engines, against engine answers as the engines sent them, cut down (fixtures/engines):
 //! a reading that stops matching the site fails here.
 
-use crate::web::testing::{MemoryPacing, StandingClock};
-use std::collections::HashSet;
+use crate::web::testing::{MemoryPacing, RuntimeClock, StandingClock};
+use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use super::testing::{Web, answer, check, fixture, html};
 use bmo_explorer::web::browser::BrowserDocument;
@@ -212,7 +213,7 @@ async fn a_refusal_the_remedy_does_not_clear_rests_the_engine_and_the_next_block
 
   let opened = Arc::new(std::sync::Mutex::new(Vec::new()));
   let seen = opened.clone();
-  let render: Render = Arc::new(move |url: String| {
+  let render: Render = Arc::new(move |url: String, _| {
     seen.lock().unwrap().push(url.clone());
 
     let page = BrowserDocument {
@@ -1070,4 +1071,213 @@ fn the_roster_names_every_engine_this_build_asks_in_order() {
       .collect::<Vec<_>>(),
     ENGINES.iter().map(|engine| engine.name()).collect::<Vec<_>>()
   );
+}
+
+// A search that waits for an engine that never answers would hang: paused time runs the bound out at once.
+async fn ended<T>(search: impl std::future::Future<Output = T>) -> T {
+  tokio::time::timeout(Duration::from_secs(120), search).await.expect("the search ends")
+}
+
+// A browser whose line never moves for a read, each read noted as it joins it.
+fn standing_line(joined: Arc<std::sync::Mutex<Vec<(String, tokio::time::Instant)>>>) -> Render {
+  Arc::new(move |url: String, in_line| {
+    let host = url::Url::parse(&url).unwrap().host_str().unwrap().to_owned();
+
+    joined.lock().unwrap().push((host, tokio::time::Instant::now()));
+    Box::pin(async move {
+      in_line(true);
+      std::future::pending().await
+    })
+  })
+}
+
+async fn by_browser(store: &MemoryPacing, engines: &[&dyn Engine]) {
+  for engine in engines {
+    let recipe = Recipe {
+      route: RecipeRoute::Browser,
+      ..fresh_recipe(*engine, 10_000)
+    };
+
+    store.set_recipe(recipe).await.unwrap();
+  }
+}
+
+const NOT_WAITED: &str = "not waited for: the other engines had answered";
+
+#[tokio::test(start_paused = true)]
+async fn an_engine_that_never_answers_is_named_and_left_as_it_was() {
+  let web = general_web().silent("yandex.com");
+  let store = MemoryPacing::default();
+  let clock = StandingClock::at(10_000);
+  let before = bmo_explorer::web::pacing::EngineHealth {
+    observed_at: Some(1),
+    ..bmo_explorer::web::pacing::EngineHealth::unknown("yandex")
+  };
+
+  store.set_health(before.clone()).await.unwrap();
+
+  let found = ended(ask("sqlite", "general", &web, &store, &clock, None)).await;
+
+  assert_eq!(found.unresponsive, [format!("yandex ({NOT_WAITED})")]);
+  assert_eq!(
+    found.hits.iter().map(|hit| hit.engine.as_str()).collect::<HashSet<_>>(),
+    HashSet::from(["naver", "daum", "duckduckgo", "zapmeta"])
+  );
+  assert_eq!(store.health("yandex").await.unwrap(), Some(before));
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_engine_standing_in_the_browsers_line_is_not_waited_for() {
+  let web = general_web();
+  let store = MemoryPacing::default();
+  let clock = StandingClock::at(10_000);
+
+  by_browser(&store, &[&DAUM, &DuckDuckGo]).await;
+
+  let line = standing_line(Arc::default());
+  // Only ZapMeta answers this query on it, so nothing but the line lets the search end.
+  let found = ended(ask("bun sqlite wal mode", "general", &web, &store, &clock, Some(line))).await;
+
+  assert_eq!(
+    found.unresponsive,
+    [format!("duckduckgo ({NOT_WAITED})"), format!("daum ({NOT_WAITED})")]
+  );
+  assert!(!found.hits.is_empty() && found.hits.iter().all(|hit| hit.engine == "zapmeta"));
+  assert!(store.health("daum").await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn an_engine_whose_turn_is_far_off_is_skipped_unless_no_other_finds_anything() {
+  let web = general_web();
+  let store = MemoryPacing::default();
+  let clock = StandingClock::at(10_000);
+
+  store.defer("engine:yandex", 100_000, 10_000).await.unwrap();
+
+  let found = ask("sqlite", "general", &web, &store, &clock, None).await;
+
+  assert_eq!(found.unresponsive, ["yandex (not waited for: its next turn was too far off)"]);
+  assert!(!web.asked().iter().any(|one| one.host == "yandex.com"));
+  assert!(clock.now() < 100_000);
+  assert_eq!(store.reserve("engine:yandex", 1_000, 10_000).await.unwrap(), 100_000);
+
+  let yandex = engines_fixture("yandex-site.html");
+  let alone = Web::default().route("yandex.com", move |_| html(&yandex));
+  let store = MemoryPacing::default();
+
+  store.defer("engine:yandex", 100_000, 10_000).await.unwrap();
+
+  let found = ask("sqlite", "general", &alone, &store, &clock, None).await;
+
+  assert!(!found.hits.is_empty() && found.hits.iter().all(|hit| hit.engine == "yandex"));
+  assert!(clock.now() >= 100_000);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_engine_put_to_rest_while_its_turn_is_waited_for_is_not_asked() {
+  let web = Web::default();
+  let store = MemoryPacing::default();
+  let clock = RuntimeClock::at(10_000);
+  let check = check(clock.clone());
+
+  store.defer("engine:yandex", 11_000, 10_000).await.unwrap();
+
+  let search = Search {
+    query: "sqlite",
+    count: None,
+    language: None,
+    category: None,
+    engine_interval_ms: None,
+    engines: &[],
+  };
+  let roads = SearchRoads {
+    store: &store,
+    check: &check,
+    transport: &web,
+    render: None,
+  };
+  let rest = async {
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    store
+      .set_health(bmo_explorer::web::pacing::EngineHealth {
+        state: bmo_explorer::web::pacing::EngineState::Suspended,
+        suspended_until: Some(60_000),
+        ..bmo_explorer::web::pacing::EngineHealth::unknown("yandex")
+      })
+      .await
+      .unwrap();
+  };
+  let (found, ()) = ended(async { tokio::join!(search_web(&search, &roads), rest) }).await;
+  let found = found.unwrap();
+
+  assert!(!web.asked().iter().any(|one| one.host == "yandex.com"));
+  assert!(found.unresponsive.iter().any(|one| one.starts_with("yandex (resting until ")));
+}
+
+#[tokio::test(start_paused = true)]
+async fn twenty_searches_at_once_are_all_answered_within_a_minute_at_each_engines_pace() {
+  let web = general_web().answering_after(Duration::from_secs(3));
+  let store = MemoryPacing::default();
+  let clock = RuntimeClock::at(10_000);
+  let check = check(clock.clone());
+  let joined = Arc::new(std::sync::Mutex::new(Vec::new()));
+
+  by_browser(&store, &[&DAUM, &DuckDuckGo]).await;
+  store
+    .set_recipe(Recipe {
+      interval_ms: 8_000,
+      ..fresh_recipe(&Yandex, clock.now())
+    })
+    .await
+    .unwrap();
+
+  let search = Search {
+    query: "bun sqlite wal mode",
+    count: None,
+    language: None,
+    category: None,
+    engine_interval_ms: None,
+    engines: &[],
+  };
+  let roads = SearchRoads {
+    store: &store,
+    check: &check,
+    transport: &web,
+    render: Some(standing_line(joined.clone())),
+  };
+  let begun = tokio::time::Instant::now();
+  let timed = (0..20).map(|_| async {
+    let found = search_web(&search, &roads).await.unwrap();
+
+    (found, begun.elapsed())
+  });
+
+  for (found, took) in ended(futures_util::future::join_all(timed)).await {
+    assert!(!found.hits.is_empty(), "{:?}", found.unresponsive);
+    assert!(took <= Duration::from_secs(60), "{took:?}");
+  }
+
+  let mut sent: BTreeMap<String, Vec<tokio::time::Instant>> = BTreeMap::new();
+
+  for one in web.asked() {
+    sent.entry(one.host).or_default().push(one.at);
+  }
+
+  for (host, at) in joined.lock().unwrap().iter() {
+    sent.entry(host.clone()).or_default().push(*at);
+  }
+
+  assert_eq!(sent.len(), 5);
+
+  for (host, times) in &mut sent {
+    times.sort();
+    assert!(
+      times.windows(2).all(|pair| pair[1] - pair[0] >= Duration::from_secs(2)),
+      "{host}: {times:?}"
+    );
+  }
+
+  let yandex = &sent["yandex.com"];
+
+  assert!(yandex.len() >= 2 && yandex[1] - yandex[0] >= Duration::from_secs(8), "{yandex:?}");
 }
