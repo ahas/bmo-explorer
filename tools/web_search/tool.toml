@@ -19,7 +19,6 @@ manual = "manual.md"
 input = "web_search.json"
 hints = { read_only = true, open_world = true }
 capabilities = ["web.read"]
-fills = ["common/web-search"]
 
 [entry.listing]
 line = "- web_search — the search engines' own hits for a query, title, address and snippet each, nothing summarized; run several queries when one does not settle it"

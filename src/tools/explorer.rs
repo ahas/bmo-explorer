@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::client::{
-  ImageSearchInput, ImageSearchOutput, LinkPreview, engine_standing, is_markup, link_preview, page_head,
-  picture_search,
+  Explorer, ImageSearchInput, ImageSearchOutput, LinkPreview, WebSearchInput, WebSearchOutput,
+  engine_standing, is_markup, link_preview, page_head, picture_search,
 };
 use crate::store;
 use crate::tool::{Answer, Content, Served, Session, Tool};
@@ -23,7 +23,7 @@ use crate::web::picture::{fetch_raster, raster};
 use crate::web::search::SearchRoads;
 
 /// Every entry the executable answers, as its manifest declares them.
-pub const TOOLS: &[&dyn Served] = &[&FetchRaster, &FetchPage, &PreviewLink, &SearchEngines, &SearchImages];
+pub const TOOLS: &[&dyn Served] = &[&FetchRaster, &FetchPage, &PreviewLink, &SearchEngines, &SearchImages, &SearchWeb];
 
 /// The store's pacing with its keys under one name, so the requests of one run's reading are paced together and
 /// apart from every other's, across the processes its calls run in.
@@ -408,6 +408,56 @@ impl Tool for SearchImages {
     };
 
     match picture_search(&asked, &roads).await {
+      Ok(found) => structured(&found),
+      Err(why) => Answer::refusal(format!("ERROR: {}", why.error)),
+    }
+  }
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WebSearchAsk {
+  /// The query.
+  query: String,
+  /// How many hits to answer, 1 to 30; 10 where absent.
+  #[serde(default)]
+  count: Option<u32>,
+  /// The language the hits are wanted in, such as "ko" or "en"; any where absent.
+  #[serde(default)]
+  language: Option<String>,
+}
+
+/// A search of the general engines for a program to read: each hit as fields, with the engines that did not
+/// answer.
+pub struct SearchWeb;
+
+impl Tool for SearchWeb {
+  const NAME: &'static str = "search_web";
+  const NAMESPACE: &'static str = "explorer";
+
+  type Input = WebSearchAsk;
+
+  fn output_schema() -> Option<Value> {
+    Some(schema::<WebSearchOutput>())
+  }
+
+  async fn call(&self, session: &Session, input: WebSearchAsk) -> Answer {
+    let data_root = match session.data_root() {
+      Ok(data_root) => data_root,
+      Err(why) => return Answer::refusal(format!("ERROR: {why}")),
+    };
+    let asked = WebSearchInput {
+      q: input.query,
+      engines: Vec::new(),
+      limit: input.count,
+      language: input.language,
+    };
+    let client = Explorer::open(&data_root);
+    let found = client.web_search(&asked).await;
+
+    client.close().await;
+
+    match found {
       Ok(found) => structured(&found),
       Err(why) => Answer::refusal(format!("ERROR: {}", why.error)),
     }

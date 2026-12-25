@@ -62,3 +62,14 @@ input = "search_images.json"
 output = "search_images.output.json"
 hints = { read_only = true, open_world = true }
 system = true
+
+[[entry]]
+namespace = "explorer"
+name = "search_web"
+description = "Searches the general engines and returns each hit's title, address, snippet and engine as fields."
+manual = "search_web.md"
+input = "search_web.json"
+output = "search_web.output.json"
+hints = { read_only = true, open_world = true }
+system = true
+fills = ["common/web-search"]

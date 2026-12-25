@@ -3,7 +3,7 @@ use std::path::Path;
 use bmo_explorer::store;
 use bmo_explorer::tool::{Answer, DATA_ROOT_VARIABLE, Served, Session};
 use bmo_explorer::tools::explorer::{
-  EnginesOutput, FetchPage, FetchRaster, Paced, PreviewLink, SearchEngines,
+  EnginesOutput, FetchPage, FetchRaster, Paced, PreviewLink, SearchEngines, SearchWeb,
 };
 use bmo_explorer::web::pacing::{EngineHealth, EngineState, Pacing, StorePacing};
 use bmo_explorer::web::search::roster::ROSTER;
@@ -105,4 +105,13 @@ async fn a_card_s_square_of_no_pixels_is_refused() {
 
   assert!(answer.is_error, "{answer:?}");
   assert_eq!(answer.plain(), "ERROR: The square is 0; it is at least 1.");
+}
+
+#[tokio::test]
+async fn a_search_for_nothing_is_refused_before_any_engine_is_asked() {
+  let root = tempfile::tempdir().unwrap();
+  let answer = SearchWeb.call(&session(root.path()), json!({ "query": " " })).await.unwrap();
+
+  assert!(answer.is_error, "{answer:?}");
+  assert_eq!(answer.plain(), "ERROR: The query is empty.");
 }

@@ -153,7 +153,7 @@ states it (its `docs/api.md`, 「The call protocol」); every tool here speaks v
 | `tools/web_fetch` | `web/web_fetch` | `web.read` | Reads one page, answered by the site tool that claims its address where the record holds one (docs/site-contract.md, 「A page a tool claims」) |
 | `tools/web_captcha` | `web/web_captcha` | `web.read` | Reads one page in the real browser, attempting a CAPTCHA or browser challenge met on the way once (docs/web-access.md, 「When the browser meets a challenge」) |
 | `tools/research` | `web/research` | `web.branches` | Opens one research branch over an angle and answers its notes once it has ended (「The research branch」) |
-| `tools/explorer` | `explorer/fetch_raster`, `explorer/fetch_page`, `explorer/link_preview`, `explorer/search_engines`, `explorer/search_images` | none: for the system alone | A picture, a page's head, a link's preview, the engines' states and a picture search with its licence fields (below) |
+| `tools/explorer` | `explorer/fetch_raster`, `explorer/fetch_page`, `explorer/link_preview`, `explorer/search_engines`, `explorer/search_images`, `explorer/search_web` | none: for the system alone | A picture, a page's head, a link's preview, the engines' states, a picture search with its licence fields and a search answered as fields (below) |
 | `tools/_shared/web` | the shared helper `web` | | One record's web reading, which `web_search`, `web_fetch`, `web_captcha`, `research` and every placed site tool ask on its socket |
 
 - **`web_search`, `web_fetch`, `web_captcha` and `research` name the helper `web`** among their shared helpers,
@@ -185,7 +185,7 @@ one the tools know in another type, does not read, and the call fails with why. 
 - **`BMO_DATA_DIR`,** the data root: from the record's `variables`, or from the call's environment where they
   name none, which the host lays from its `--pass-env` and the record's `variablesFile`. A call of
   `explorer/fetch_raster`, `explorer/fetch_page`, `explorer/link_preview`, `explorer/search_engines` or
-  `explorer/search_images` that finds none is refused naming
+  `explorer/search_images` or `explorer/search_web` that finds none is refused naming
   the variable, and the helper's start ends unclean naming it, which fails the call that started it.
 - **`labels.research`,** the research settings a record's web reading is held to (docs/web-access.md,
   「Settings from the session record」) and the run its research branches are asked for under (「The research
@@ -293,6 +293,9 @@ the namespace `explorer`, with a JSON body naming the entry by `namespace` and `
   page address, creator, publisher, dimensions, media type, licence and engine, and the engines that did not
   answer or answered off the query. Its requests are paced under the `pacing` name, and it reads with the direct
   client alone, as the other explorer entries do.
+- **`explorer/search_web`,** handed `query`, and optionally `count` and `language`, fills the slot
+  `common/web-search`. It asks the general engines as the client's `web_search` does and its structured content
+  carries `hits`, each `title`, `url`, `snippet` and `engine`, with `unresponsive` and `offTopic`.
 - **Every address is checked before it is connected to,** and one that resolves inside this network is refused
   (docs/web-access.md, 「Address checks」). Requests are paced per host; `pacing` names whose requests are paced
   together.

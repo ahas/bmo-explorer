@@ -1,0 +1,58 @@
+{
+  "$defs": {
+    "Hit": {
+      "description": "One hit as its engine answered it.",
+      "properties": {
+        "engine": {
+          "description": "The engine that answered it.",
+          "type": "string"
+        },
+        "snippet": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "url",
+        "snippet",
+        "engine"
+      ],
+      "type": "object"
+    }
+  },
+  "description": "The engines' hits, mixed one from each engine in turn.",
+  "properties": {
+    "hits": {
+      "items": {
+        "$ref": "#/$defs/Hit"
+      },
+      "type": "array"
+    },
+    "offTopic": {
+      "description": "The engines whose answer did not carry the query's terms.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "unresponsive": {
+      "description": "The engines that did not answer, each with why.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "hits",
+    "unresponsive",
+    "offTopic"
+  ],
+  "type": "object"
+}

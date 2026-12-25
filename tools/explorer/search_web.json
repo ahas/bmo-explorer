@@ -1,0 +1,31 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "count": {
+      "default": null,
+      "description": "How many hits to answer, 1 to 30; 10 where absent.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "language": {
+      "default": null,
+      "description": "The language the hits are wanted in, such as \"ko\" or \"en\"; any where absent.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "query": {
+      "description": "The query.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "query"
+  ],
+  "type": "object"
+}
