@@ -59,7 +59,6 @@ fn what_a_run_is_held_to_is_read_off_its_record_s_label() {
       run: Some(7),
       branch_of: None,
       branches_at: Some("http://[::1]:1/".into()),
-      branches_token: Some("a-token".into()),
     })
   );
   assert_eq!(Research::of(&record(serde_json::json!({}))), Ok(Research::default()));

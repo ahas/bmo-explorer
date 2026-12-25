@@ -8,7 +8,7 @@ pool. Each call waits for its own branch; send several calls at once to run seve
 
 - `angle` (required): the whole angle, written in English and self-contained: what to find out and what a finished
   answer to it is. An angle in another language is put into English through the platform's translator before the
-  branch reads it, by the research unit that opens the branch; it is never refused for its language.
+  branch reads it, by the unit that gave this run its branches; it is never refused for its language.
 
 ```
 bmo use web/research --json '{"angle": "<what to find out, and what a finished answer is>"}'
@@ -33,6 +33,6 @@ with the same angle.
 | `BRANCH REFUSED: this run was not launched with a branch allowance. ...` | This run has no branches. Research the angle yourself. |
 | `BRANCH REFUSED: a branch needs its whole angle written out. ...` | Pass a non-empty `angle`. |
 | `BRANCH REFUSED: this research reading is closing. ...` | The session is ending. Write the result from what you have. |
-| `BRANCH REFUSED: <the research unit's reason>. ...` | The run ended, allows no branches or spent its allowance. Write the result from what you have. |
-| `BRANCH <n> FAILED: <reason>. ...` or `BRANCH FAILED: <why>. ...` | The branch or the research unit failed. Write the result from what you have, and say the angle stays open. |
+| `BRANCH REFUSED: <the reason of the unit that gave this run its branches>. ...` | The run ended, allows no branches or spent its allowance. Write the result from what you have. |
+| `BRANCH <n> FAILED: <reason>. ...` or `BRANCH FAILED: <why>. ...` | The branch or the unit that gave this run its branches failed. Write the result from what you have, and say the angle stays open. |
 | `ERROR: this call was handed no socket of the shared helper ...` (`isError: true`) | The tool host did not start the web helper. Report it. |

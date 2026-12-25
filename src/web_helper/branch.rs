@@ -1,9 +1,8 @@
-//! A research run's branches (docs/api.md, 「The research branch」): each branch asked of the research unit the
-//! record names, which holds the run's allowance and carries the branch, and its end framed as working notes or
+//! A research run's branches (docs/api.md, 「The research branch」): each branch asked of the unit that gave the
+//! run its branches, which holds the allowance and carries the branch, and its end framed as working notes or
 //! the refusal. The reading's close drops every request still waiting.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -14,13 +13,13 @@ use crate::web_helper::run::{Research, WebRun};
 // What every refusal and failure tells the run to do instead.
 const WRITE_ON: &str = "Write the result from what you already have.";
 
-// The refusals a run reads before the research unit is asked, each finishing "BRANCH REFUSED: ...".
+// The refusals a run reads before anything is asked, each finishing "BRANCH REFUSED: ...".
 const NO_BRANCH_OF_A_BRANCH: &str = "a branch opens no branch";
 const CLOSING: &str = "this research reading is closing";
 const NO_ALLOWANCE: &str = "this run was not launched with a branch allowance";
 const NO_ANGLE: &str = "a branch needs its whole angle written out";
 
-// The code the research unit refuses a branch under.
+// The code a branch is refused under.
 const BRANCH_REFUSED: &str = "branch-refused";
 
 /// Explorer's identity key under the data root, which the deployment makes.
@@ -32,7 +31,6 @@ pub struct Branches {
   client: reqwest::Client,
   closing: watch::Sender<bool>,
   key_file: Option<PathBuf>,
-  said: AtomicBool,
 }
 
 impl Default for Branches {
@@ -47,7 +45,6 @@ impl Branches {
       client: reqwest::Client::new(),
       closing: watch::Sender::new(false),
       key_file: None,
-      said: AtomicBool::new(false),
     }
   }
 
@@ -63,31 +60,14 @@ impl Branches {
     Some(read.trim().to_owned()).filter(|key| !key.is_empty())
   }
 
-  // The request sent under the key and, where the research unit answers 401 or 403, once more under the record's
-  // token, since it may still be a release that knows no key; the second answer stands.
-  async fn sent(
-    &self,
-    request: reqwest::RequestBuilder,
-    token: Option<&str>,
-  ) -> reqwest::Result<reqwest::Response> {
-    let under_token = |request: reqwest::RequestBuilder| match token {
-      Some(token) => request.bearer_auth(token),
+  // The request sent under the key, or bare where the data root holds none.
+  async fn sent(&self, request: reqwest::RequestBuilder) -> reqwest::Result<reqwest::Response> {
+    match self.key() {
+      Some(key) => request.bearer_auth(key),
       None => request,
-    };
-    let (Some(key), Some(again)) = (self.key(), request.try_clone()) else {
-      return under_token(request).send().await;
-    };
-    let answer = request.bearer_auth(key).send().await?;
-
-    if !matches!(answer.status().as_u16(), 401 | 403) {
-      return Ok(answer);
     }
-
-    if !self.said.swap(true, Ordering::Relaxed) {
-      eprintln!("explorer: the research unit refused the key; asked again without it");
-    }
-
-    under_token(again).send().await
+    .send()
+    .await
   }
 
   /// Every request still waiting dropped, as the reading closes with its record. No branch is asked for after it.
@@ -106,7 +86,7 @@ pub fn failed(index: u32, why: &str) -> String {
   format!("BRANCH {index} FAILED: {why}. {WRITE_ON}")
 }
 
-/// A branch the research unit gave no end of, as the run reads it.
+/// A branch no end was given of, as the run reads it.
 pub fn unanswered(why: &str) -> String {
   format!("BRANCH FAILED: {why}. {WRITE_ON}")
 }
@@ -132,8 +112,8 @@ pub fn report(index: u32, text: &str, cut_off: bool) -> String {
 }
 
 /// One branch asked for over the angle, answered once it has ended, or why it is not asked for: the record a
-/// branch's, the reading closing, no run or research unit named, no angle. A call whose caller lets go of it
-/// drops the request, which the research unit reads as letting go of the branch.
+/// branch's, the reading closing, no run or address for branches named, no angle. A call whose caller lets go of it
+/// drops the request, which is read there as letting go of the branch.
 pub async fn open(run: &WebRun, angle: &str) -> String {
   let research = &run.research;
   let branches = &run.branches;
@@ -160,7 +140,7 @@ pub async fn open(run: &WebRun, angle: &str) -> String {
     .client
     .post(format!("{at}/branches"))
     .json(&json!({ "run": id, "angle": angle }));
-  let sent = branches.sent(request, research.branches_token.as_deref());
+  let sent = branches.sent(request);
 
   tokio::select! {
     answer = asked(sent) => answer,
@@ -168,7 +148,7 @@ pub async fn open(run: &WebRun, angle: &str) -> String {
   }
 }
 
-// The research unit's base address, as the record names it.
+// The base address branches are asked at, as the record names it.
 fn branches_at(research: &Research) -> Option<&str> {
   research
     .branches_at
@@ -177,7 +157,7 @@ fn branches_at(research: &Research) -> Option<&str> {
     .filter(|at| !at.is_empty())
 }
 
-/// How a branch ended, as the research unit answers it.
+/// How a branch ended, as it is answered.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct BranchEnd {
@@ -193,20 +173,28 @@ struct BranchEnd {
 async fn asked(sent: impl Future<Output = reqwest::Result<reqwest::Response>>) -> String {
   let answered = match sent.await {
     Ok(answered) => answered,
-    Err(why) => return unanswered(&format!("the research unit could not be asked POST /branches: {why}")),
+    Err(why) => {
+      return unanswered(&format!(
+        "the unit that gave this run its branches could not be asked POST /branches: {why}"
+      ));
+    }
   };
   let status = answered.status();
   let text = match answered.text().await {
     Ok(text) => text,
     Err(why) => {
-      return unanswered(&format!("the research unit's answer to POST /branches could not be read: {why}"));
+      return unanswered(&format!(
+        "the answer to POST /branches from the unit that gave this run its branches could not be read: {why}"
+      ));
     }
   };
 
   if status.is_success() {
     return match serde_json::from_str::<BranchEnd>(&text) {
       Ok(end) => ended(&end),
-      Err(why) => unanswered(&format!("the research unit's answer to POST /branches does not read: {why}")),
+      Err(why) => unanswered(&format!(
+        "the answer to POST /branches from the unit that gave this run its branches does not read: {why}"
+      )),
     };
   }
 
@@ -221,7 +209,9 @@ async fn asked(sent: impl Future<Output = reqwest::Result<reqwest::Response>>) -
     why => {
       let why = why.unwrap_or_else(|| text.trim().chars().take(300).collect());
 
-      unanswered(&format!("the research unit answered POST /branches with {status}: {why}"))
+      unanswered(&format!(
+        "the unit that gave this run its branches answered POST /branches with {status}: {why}"
+      ))
     }
   }
 }
@@ -238,6 +228,8 @@ fn ended(end: &BranchEnd) -> String {
 
       failed(end.index, reason.filter(|reason| !reason.is_empty()).unwrap_or("no reason was given"))
     }
-    state => unanswered(&format!("the research unit answered the branch's state as `{state}`")),
+    state => unanswered(&format!(
+      "the unit that gave this run its branches answered the branch's state as `{state}`"
+    )),
   }
 }

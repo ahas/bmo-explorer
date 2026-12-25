@@ -1,4 +1,4 @@
-# A research branch: one branch over an angle, asked of the research unit the record names by the record's web
+# A research branch: one branch over an angle, asked of the unit that gave the run its branches by the record's web
 # helper (docs/api.md, 「The research branch」). Its call waits as long as the branch runs, and the tool host ends
 # it only when it answers or its caller goes away. The repository's tools test holds the entry here to the tool
 # answering it.

@@ -4,7 +4,7 @@ bmo-explorer is web reading as an upstream: the search engines asked directly, a
 preview, a page's markup as served, the picture at an address, the engines' standing, and a picture search whose
 hits carry their licence fields. It serves no HTTP of its own: its tools are its contract, served by its MCP
 server and placed with a tool host, and the client behind them is the Rust library of this repository. The one
-service it calls is the research unit a research record names, for a research branch (「What this repository
+service it calls is the unit that gave a research run its branches, for a research branch (「What this repository
 calls」). This document is the whole of what it serves; another repository reaches it through nothing else.
 
 ```mermaid
@@ -13,7 +13,7 @@ flowchart TD
   T[A tool host] -->|call protocol| P[The placed tools and the web helper]
   M --> C[The client]
   P --> W[The web layer]
-  P -->|a research branch| A[The research unit the record names]
+  P -->|a research branch| A[The unit that gave the run its branches]
   C --> W
   W --> S[The store]
 ```
@@ -201,16 +201,15 @@ one the tools know in another type, does not read, and the call fails with why. 
 | `pages` | integer, at least 1 | The record's page budget: how many pages its web tools read before every further page is refused |
 | `run` | integer | The research run's id, which a branch is asked for under |
 | `branchOf` | integer | The run this record is itself a branch of, where it is one: such a record opens no branch |
-| `branchesAt` | URL | The base address of the research unit a branch is asked at; present only on a run allowed branches |
-| `branchesToken` | string | The bearer token the research unit is asked with where it refuses explorer's key; never handed on |
+| `branchesAt` | URL | The base address a branch is asked at, of the unit that gave the run its branches; present only on a run allowed branches |
 
 ### The research branch
 
 A research run at the thorough or the exhaustive depth opens one research branch per angle: a separate run on
 the search line's branch instructions, with the web tools, that researches the angle and hands back working
-notes. `web/research`, handed `angle`, asks the record's web helper, which asks the research unit the record
-names to open the branch and drops every request still waiting as the reading closes. The angle is written in
-English; one in another language is put into English by the research unit before the branch reads it (its own
+notes. `web/research`, handed `angle`, asks the record's web helper, which asks the unit that gave the run its
+branches to open one and drops every request still waiting as the reading closes. The angle is written in
+English; one in another language is put into English by that unit before the branch reads it (its own
 `docs/api.md`), and explorer hands it on as given. Its manual tells the run
 that a branch first takes a place in the common co-worker pool, that a refusal is final for that request,
 that several branches go side by side as separate calls, and that what comes back is unchecked working notes. It
@@ -218,20 +217,19 @@ is marked read-only, so a harness sends a turn's branch calls side by side; each
 alone, as long as the branch runs.
 
 - **A refusal is a text answer the run reads,** `BRANCH REFUSED: <why>. Write the result from what you already
-  have.` These are given before the research unit is asked:
+  have.` These are given before anything is asked:
   - where the record is itself a branch's, `branchOf` present: a branch opens no branch;
   - where the reading is closing with its record;
   - where the record names no `run` or no `branchesAt`: the run was not launched with a branch allowance;
   - where the angle is empty.
 - **The branch is asked for once:** `POST /branches` at the record's `branchesAt`, with a JSON body of `run`,
   the record's run id, and `angle`, the angle with its surrounding blanks taken off. It goes under
-  `Authorization: Bearer` with explorer's identity key, `env/identity/explorer.token` under the data root; a
-  `401` or `403` to the key is asked once more with the record's `branchesToken`, or with no credential where
-  it names none, and that answer stands. Where no key stands it goes with `branchesToken` alone. The request
-  is waited on as long as the branch runs and bounded by nothing here. The research unit holds the run's
+  `Authorization: Bearer` with explorer's identity key, `env/identity/explorer.token` under the data root, and
+  no other credential; where no key stands it goes with none. The request
+  is waited on as long as the branch runs and bounded by nothing here. The unit asked holds the run's
   allowance, seats the branch in the common co-worker pool on the run's own road and carries it until it ends;
   this repository counts no branch. A call that ends before its branch has — its caller gone — drops the
-  request, which the research unit reads as the caller letting go of its branch.
+  request, which that unit reads as the caller letting go of its branch.
 - **200 answers how the branch ended:** `index`, the branch's number counted per run from 1; `state`,
   `completed`, `stopped` or `failed`; `notes`, what the branch wrote; and `reason`, why it failed. A `completed`
   branch answers its notes framed as unchecked working notes, between `BRANCH <n> REPORT (working notes from a
@@ -239,14 +237,14 @@ alone, as long as the branch runs.
   standing for empty notes. A `stopped` branch answers the same with the line `This branch was stopped before
   it finished; the notes above are as far as it got.` after them. A `failed` branch answers `BRANCH <n>
   FAILED: <reason>. Write the result from what you already have.`
-- **409 with the code `branch-refused`** is the research unit's refusal, answered as `BRANCH REFUSED: <error>.
+- **409 with the code `branch-refused`** is that unit's refusal, answered as `BRANCH REFUSED: <error>.
   Write the result from what you already have.` with the sentence it gave as `error`: the run no longer running,
   the run allowed no branches, or the allowance spent.
 - **Any other answer,** or a request that could not be made or whose answer does not read, answers `BRANCH
-  FAILED: <why>. Write the result from what you already have.`, saying what the research unit answered or why it
+  FAILED: <why>. Write the result from what you already have.`, saying what that unit answered or why it
   could not be asked.
 - **The reading closing drops its branches:** as the helper is asked to end, every request still waiting is
-  dropped, which the research unit reads as the caller letting go of its branch, and the call answers `BRANCH
+  dropped, which that unit reads as the caller letting go of its branch, and the call answers `BRANCH
   REFUSED: this research reading is closing.` No branch is asked for after it.
 
 ### The captcha read
@@ -327,9 +325,8 @@ not read.
 - **The tool host,** the side of a call it made: the placed tools speak its call protocol, version 1, and
   `web_fetch` asks the call's own call-back socket which entry the record holds claims an address and calls
   that entry through the same socket (docs/site-contract.md, 「A page a tool claims」).
-- **The research unit a research record names, for a research branch alone** (「The research branch」): at the
-  base address of the record's `branchesAt`, under explorer's identity key and, where that is refused, the
-  record's `branchesToken`, in JSON, by its `POST /branches` as its own `docs/api.md` states it: a branch of the
+- **The unit that gave a research run its branches, for a research branch alone** (「The research branch」): at the
+  base address of the record's `branchesAt`, under explorer's identity key, in JSON, by its `POST /branches` as its own `docs/api.md` states it: a branch of the
   record's run opened over an angle and answered once it has ended, or refused.
 
   This repository names no such unit of its own: a record without `branchesAt` opens no branch, and nothing

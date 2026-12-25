@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 const WRITE_ON: &str = "Write the result from what you already have.";
 
-// One request the stand-in research unit heard: its method, its path, its bearer and its body.
+// One request the stand-in branching unit heard: its method, its path, its bearer and its body.
 #[derive(Clone, Debug)]
 struct Heard {
   method: String,
@@ -95,7 +95,7 @@ async fn answered(stand: Arc<Stand>, request: axum::extract::Request) -> axum::r
   }
 }
 
-// A stand-in research unit on the loopback, and the address a record names it by.
+// A stand-in branching unit on the loopback, and the address a record names it by.
 async fn unit(answering: Answering) -> (Arc<Stand>, String) {
   let stand = Arc::new(Stand {
     answering,
@@ -119,7 +119,6 @@ fn research(at: Option<&str>) -> Research {
     run: Some(7),
     strategy: Some("direct-only".into()),
     branches_at: at.map(str::to_owned),
-    branches_token: Some("a-token".into()),
     ..Research::default()
   }
 }
@@ -139,7 +138,7 @@ fn reading(research: Research) -> WebRun {
   )
 }
 
-// What the run reads of one branch asked of a stand-in research unit answering with this status and body, and
+// What the run reads of one branch asked of a stand-in branching unit answering with this status and body, and
 // what the unit heard.
 async fn asked_once(status: StatusCode, said: Value) -> (String, Vec<Heard>) {
   let (stand, at) = unit(Answering::With(status, said)).await;
@@ -148,7 +147,7 @@ async fn asked_once(status: StatusCode, said: Value) -> (String, Vec<Heard>) {
   (answer, stand.heard())
 }
 
-// Every local refusal is final and asks nothing of the research unit: a branch's own record, no run or no research
+// Every local refusal is final and asks nothing of the branching unit: a branch's own record, no run or no research
 // unit named, and an empty angle.
 #[tokio::test]
 async fn a_branch_is_refused_before_anything_is_asked() {
@@ -178,7 +177,7 @@ async fn a_branch_is_refused_before_anything_is_asked() {
   assert!(stand.heard().is_empty(), "{:?}", stand.heard());
 }
 
-// One branch asked for at the research unit the record names, under its token, with the run and the angle alone;
+// One branch asked for at the branching unit the record names, with the run and the angle alone;
 // a completed branch's notes framed as working notes. The unit holds the allowance: each call asks again.
 #[tokio::test]
 async fn a_completed_branch_is_answered_with_its_notes() {
@@ -196,7 +195,7 @@ async fn a_completed_branch_is_answered_with_its_notes() {
 
   assert_eq!(heard.len(), 1);
   assert_eq!((heard[0].method.as_str(), heard[0].path.as_str()), ("POST", "/branches"));
-  assert_eq!(heard[0].bearer.as_deref(), Some("Bearer a-token"));
+  assert_eq!(heard[0].bearer, None);
   assert_eq!(heard[0].body, json!({ "run": 7, "angle": "What does the angle find?" }));
 
   open(&run, "another angle").await;
@@ -238,9 +237,9 @@ async fn a_failed_branch_is_answered_with_why() {
   assert_eq!(answer, format!("BRANCH 2 FAILED: its session could not start. {WRITE_ON}"));
 }
 
-// The research unit's refusal is the run's refusal, in the unit's own sentence.
+// The branching unit's refusal is the run's refusal, in the unit's own sentence.
 #[tokio::test]
-async fn the_research_unit_s_refusal_is_answered_as_a_refusal() {
+async fn the_branching_unit_s_refusal_is_answered_as_a_refusal() {
   let said = json!({
     "code": "branch-refused", "error": "this run has already opened the 2 branches it is allowed.",
   });
@@ -253,7 +252,7 @@ async fn the_research_unit_s_refusal_is_answered_as_a_refusal() {
   assert_eq!(heard.len(), 1);
 }
 
-// Any other answer, and a research unit that cannot be asked, answer a failure line.
+// Any other answer, and a branching unit that cannot be asked, answer a failure line.
 #[tokio::test]
 async fn any_other_answer_is_a_failure() {
   let (answer, _) =
@@ -262,7 +261,7 @@ async fn any_other_answer_is_a_failure() {
   assert_eq!(
     answer,
     format!(
-      "BRANCH FAILED: the research unit answered POST /branches with 404 Not Found: no such run. {WRITE_ON}"
+      "BRANCH FAILED: the unit that gave this run its branches answered POST /branches with 404 Not Found: no such run. {WRITE_ON}"
     )
   );
 
@@ -270,13 +269,15 @@ async fn any_other_answer_is_a_failure() {
     asked_once(StatusCode::CONFLICT, json!({ "code": "conflict", "error": "something else" })).await;
 
   assert!(
-    answer.starts_with("BRANCH FAILED: the research unit answered POST /branches with 409"),
+    answer.starts_with(
+      "BRANCH FAILED: the unit that gave this run its branches answered POST /branches with 409"
+    ),
     "{answer}"
   );
 
   let (answer, _) = asked_once(StatusCode::OK, json!({ "branch": 1 })).await;
 
-  assert!(answer.starts_with("BRANCH FAILED: the research unit's answer to POST /branches does not read"));
+  assert!(answer.starts_with("BRANCH FAILED: the answer to POST /branches from the unit that gave this run its branches does not read"));
 
   let closed = tokio::net::TcpListener::bind("[::1]:0").await.unwrap();
   let at = format!("http://{}", closed.local_addr().unwrap());
@@ -286,13 +287,15 @@ async fn any_other_answer_is_a_failure() {
   let answer = open(&reading(research(Some(&at))), "an angle").await;
 
   assert!(
-    answer.starts_with("BRANCH FAILED: the research unit could not be asked POST /branches"),
+    answer.starts_with(
+      "BRANCH FAILED: the unit that gave this run its branches could not be asked POST /branches"
+    ),
     "{answer}"
   );
   assert!(answer.ends_with(WRITE_ON), "{answer}");
 }
 
-// The reading's close drops a request still waiting, which the research unit sees let go of, and the call is
+// The reading's close drops a request still waiting, which the branching unit sees let go of, and the call is
 // answered that the reading is closing; no branch is asked for after it.
 #[tokio::test]
 async fn the_reading_s_close_drops_a_waiting_branch() {
@@ -327,18 +330,31 @@ async fn the_reading_s_close_drops_a_waiting_branch() {
     tokio::time::sleep(Duration::from_millis(10)).await;
   }
 
-  assert!(stand.let_go.load(Ordering::SeqCst), "the research unit saw the request let go of");
+  assert!(stand.let_go.load(Ordering::SeqCst), "the branching unit saw the request let go of");
   assert_eq!(open(&run, "another angle").await, closing);
   assert_eq!(stand.heard().len(), 1);
 }
 
-// The bearers a stand-in research unit heard from one branch asked by a reading keyed on a data root holding
-// this key, or none, with the answer the run read.
-async fn asked_keyed(
-  answering: Answering,
-  key: Option<&str>,
-  token: Option<&str>,
-) -> (String, Vec<Option<String>>) {
+// The key is the one credential, and its refusal stands: nothing is asked again.
+#[tokio::test]
+async fn a_branch_is_asked_once_under_the_key_alone() {
+  for status in [StatusCode::UNAUTHORIZED, StatusCode::FORBIDDEN] {
+    let (answer, heard) = asked_keyed(Answering::RefusingKey(status), Some("the-key")).await;
+
+    assert!(answer.starts_with("BRANCH FAILED"), "{answer}");
+    assert_eq!(heard, [Some("Bearer the-key".to_owned())]);
+  }
+
+  let said = json!({ "index": 1, "state": "completed", "notes": "the notes" });
+  let (answer, heard) = asked_keyed(Answering::With(StatusCode::OK, said), None).await;
+
+  assert!(answer.starts_with("BRANCH 1 REPORT"), "{answer}");
+  assert_eq!(heard, [None]);
+}
+
+// The bearers heard from one branch asked by a reading keyed on a data root holding this key, or none, with the
+// answer the run read.
+async fn asked_keyed(answering: Answering, key: Option<&str>) -> (String, Vec<Option<String>>) {
   let (stand, at) = unit(answering).await;
   let data_root = tempfile::tempdir().unwrap();
 
@@ -349,60 +365,11 @@ async fn asked_keyed(
     std::fs::write(file, format!("{key}\n")).unwrap();
   }
 
-  let mut run = reading(Research {
-    branches_token: token.map(str::to_owned),
-    ..research(Some(&at))
-  });
+  let mut run = reading(research(Some(&at)));
 
   run.branches = Branches::new().keyed(data_root.path());
 
   let answer = open(&run, "an angle").await;
 
   (answer, stand.heard().into_iter().map(|heard| heard.bearer).collect())
-}
-
-fn bearers(of: &[Option<&str>]) -> Vec<Option<String>> {
-  of.iter().map(|bearer| bearer.map(|token| format!("Bearer {token}"))).collect()
-}
-
-// The key goes first; a 401 or 403 to it is asked once more under the record's token, or bare where the record
-// names none, and that answer stands.
-#[tokio::test]
-async fn a_refused_key_is_asked_once_more_under_the_record_s_token() {
-  for status in [StatusCode::UNAUTHORIZED, StatusCode::FORBIDDEN] {
-    let (answer, heard) =
-      asked_keyed(Answering::RefusingKey(status), Some("the-key"), Some("a-token")).await;
-
-    assert!(answer.starts_with("BRANCH 1 REPORT"), "{answer}");
-    assert_eq!(heard, bearers(&[Some("the-key"), Some("a-token")]));
-  }
-
-  let (answer, heard) =
-    asked_keyed(Answering::RefusingKey(StatusCode::FORBIDDEN), Some("the-key"), None).await;
-
-  assert!(answer.starts_with("BRANCH 1 REPORT"), "{answer}");
-  assert_eq!(heard, bearers(&[Some("the-key"), None]));
-
-  let refusing = Answering::With(StatusCode::FORBIDDEN, json!({ "error": "no" }));
-  let (answer, heard) = asked_keyed(refusing, Some("the-key"), Some("a-token")).await;
-
-  assert!(
-    answer.starts_with("BRANCH FAILED: the research unit answered POST /branches with 403"),
-    "{answer}"
-  );
-  assert_eq!(heard, bearers(&[Some("the-key"), Some("a-token")]));
-}
-
-// An answer that refuses no credential is final under the key, and a data root with no key asks as before.
-#[tokio::test]
-async fn only_a_refused_credential_is_asked_again() {
-  for status in [StatusCode::CONFLICT, StatusCode::NOT_FOUND, StatusCode::INTERNAL_SERVER_ERROR] {
-    let (_, heard) = asked_keyed(Answering::RefusingKey(status), Some("the-key"), Some("a-token")).await;
-
-    assert_eq!(heard, bearers(&[Some("the-key")]), "{status}");
-  }
-
-  let (_, heard) = asked_keyed(Answering::RefusingKey(StatusCode::FORBIDDEN), None, Some("a-token")).await;
-
-  assert_eq!(heard, bearers(&[Some("a-token")]));
 }

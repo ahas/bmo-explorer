@@ -125,9 +125,9 @@
   is a `web_fetch` or a `web_captcha` of an address the record has not read yet — reading on in one already read,
   by its offset, is that same page — and a call of a site tool that reads no engine; a search, a picture and a
   page's head are no pages. A record that names no budget is never refused on it.
-- **The branch allowance:** a record naming its run's `run` and the research unit it reaches by `branchesAt`
+- **The branch allowance:** a record naming its run's `run` and, by `branchesAt`, the unit that gave the run its branches
   asks that unit for one research branch each `web/research` call; how many branches the run may open and each
-  branch's own budget are the research unit's to hold. A branch's own record, `branchOf`, opens none. The
+  branch's own budget are that unit's to hold. A branch's own record, `branchOf`, opens none. The
   reading's own close drops every branch request still waiting (docs/api.md, 「The research branch」).
 - **The MCP server takes no record:** it reads `direct-then-browser`, at the default gaps.
 
