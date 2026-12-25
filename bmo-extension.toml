@@ -4,7 +4,7 @@
 # in a bundle.
 
 name = "explorer"
-display_name = "Explorer"
+display_name = { en = "Web search", ko = "웹 검색", ja = "ウェブ検索", "zh-CN" = "网页搜索" }
 publisher = "bmo"
 description = "Searches the web, reads the pages and pictures a search returns, previews a link and runs a deep dive, and cites only the pages it read."
 icon_name = "i-material-symbols-travel-explore-outline"
