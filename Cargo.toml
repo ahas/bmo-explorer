@@ -21,8 +21,8 @@ license = "MIT"
 [workspace.dependencies]
 axum = { version = "0.8.9", features = ["macros", "multipart", "ws"] }
 base64 = "0.22.1"
-# No SVG drawing: an SVG is not read here.
 bmo-app-openapi = { path = "../../base/app-sdk/crates/openapi" }
+# No SVG drawing: an SVG is not read here.
 bmo-app-picture = { path = "../../base/app-sdk/crates/picture", default-features = false }
 bytes = "1.10.1"
 chrono = { version = "0.4.41", default-features = false, features = ["std"] }
