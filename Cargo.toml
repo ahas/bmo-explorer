@@ -19,9 +19,11 @@ publish = false
 license = "MIT"
 
 [workspace.dependencies]
-avif-parse = "2.1.0"
 axum = { version = "0.8.9", features = ["macros", "multipart", "ws"] }
 base64 = "0.22.1"
+# No SVG drawing: an SVG is not read here.
+bmo-app-openapi = { path = "../../base/app-sdk/crates/openapi" }
+bmo-app-picture = { path = "../../base/app-sdk/crates/picture", default-features = false }
 bytes = "1.10.1"
 chrono = { version = "0.4.41", default-features = false, features = ["std"] }
 clap = { version = "4.5.40", features = ["derive", "env"] }
@@ -40,7 +42,6 @@ image = { version = "0.25.10", default-features = false, features = ["jpeg", "pn
 libc = "0.2.177"
 libsqlite3-sys = { version = "0.30.1", default-features = false }
 rand = "0.9.2"
-rav1d = { version = "1.1.0", default-features = false, features = ["bitdepth_8", "bitdepth_16"] }
 regex = "1.11.1"
 rmcp = { version = "3.5.0", default-features = false, features = ["server", "transport-io"] }
 reqwest = { version = "0.13.5", features = ["brotli", "deflate", "gzip", "json", "query", "stream", "zstd"] }
@@ -58,7 +59,6 @@ tokio-socks = "0.5.3"
 tokio-tungstenite = "0.29.0"
 toml = { version = "0.8.23", default-features = false, features = ["parse"] }
 url = "2.5.8"
-yuv = "0.8.19"
 
 [package]
 name = "bmo-explorer"
@@ -72,10 +72,9 @@ license.workspace = true
 autotests = false
 
 [dependencies]
-# An AVIF picture read into pixels: its container, its AV1 frames and their YUV turned into RGB.
-avif-parse.workspace = true
-rav1d.workspace = true
-yuv.workspace = true
+# The base's picture reading and the schemas of the tools.
+bmo-app-openapi.workspace = true
+bmo-app-picture.workspace = true
 base64.workspace = true
 bytes.workspace = true
 chrono.workspace = true

@@ -3,10 +3,12 @@
 //! from the table it lists, each input and output written from the client's types. The repository keeps it as
 //! `docs/openapi.json`, and a test holds the kept document to this one.
 
+use bmo_app_openapi::generator;
+use schemars::generate::Contract;
 use serde_json::{Map, Value, json};
 
 use crate::client::ClientError;
-use crate::mcp::{ENTRY, MCP, PLUGIN, generator, tools};
+use crate::mcp::{ENTRY, MCP, PLUGIN, tools};
 
 /// Where the schemas the tools refer to stand in the document.
 const SCHEMAS: &str = "/components/schemas";
@@ -21,7 +23,7 @@ const DESCRIPTION: &str = "Web reading: the search engines asked directly, a pag
 
 /// The document as JSON.
 fn openapi() -> Value {
-  let mut generator = generator(SCHEMAS);
+  let mut generator = generator(SCHEMAS, Contract::Deserialize);
 
   // Every failure is answered in this shape, so it stands among the schemas whether a tool names it or not.
   generator.subschema_for::<ClientError>();

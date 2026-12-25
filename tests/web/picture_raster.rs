@@ -2,7 +2,7 @@
 
 use std::io::Cursor;
 
-use bmo_explorer::web::picture::raster::{card, fitted, inside, raster_type};
+use bmo_explorer::web::picture::raster::{card, fitted};
 use image::{DynamicImage, ImageFormat, RgbImage};
 
 fn png(picture: &DynamicImage) -> Vec<u8> {
@@ -10,14 +10,6 @@ fn png(picture: &DynamicImage) -> Vec<u8> {
 
   picture.write_to(&mut out, ImageFormat::Png).unwrap();
   out.into_inner()
-}
-
-#[test]
-fn a_picture_is_known_by_its_first_bytes() {
-  assert_eq!(raster_type(&[0xff, 0xd8, 0xff, 0]), Some("image/jpeg"));
-  assert_eq!(raster_type(b"RIFF\0\0\0\0WEBPVP8 "), Some("image/webp"));
-  assert_eq!(raster_type(b"\0\0\0\x1cftypavif"), Some("image/avif"));
-  assert_eq!(raster_type(b"hello"), None);
 }
 
 #[test]
@@ -39,7 +31,6 @@ fn a_picture_is_fitted_inside_its_edge_never_enlarged_and_laid_on_white() {
   assert_eq!((small.width, small.height), (4, 2));
   assert!(read.pixels().all(|pixel| pixel.0.iter().all(|channel| *channel > 240)));
   assert!(fitted(b"no picture", 150, 85).is_err());
-  assert_eq!(inside(3000, 2000, 1568), (1568, 1045));
 }
 
 #[test]

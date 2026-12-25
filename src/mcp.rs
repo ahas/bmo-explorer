@@ -6,17 +6,18 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
+use bmo_app_openapi::generated;
 use rmcp::model::{
   CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation, InitializeResult,
-  JsonObject, ListToolsResult, PaginatedRequestParams, ServerCapabilities, Tool, ToolAnnotations,
+  ListToolsResult, PaginatedRequestParams, ServerCapabilities, Tool, ToolAnnotations,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
-use schemars::generate::{SchemaGenerator, SchemaSettings};
+use schemars::generate::{Contract, SchemaGenerator};
 use schemars::{JsonSchema, Schema};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use crate::client::{
   ClientError, Explorer, ImageSearchInput, ImageSearchOutput, LinkPreview, NoInput, PageSource, PageText,
@@ -187,18 +188,6 @@ pub fn tools() -> Vec<ExplorerTool> {
   ]
 }
 
-/// The generator every tool schema and the OpenAPI document are written with: JSON Schema 2020-12, read as a
-/// caller sends it, definitions kept at `definitions_path`.
-pub fn generator(definitions_path: &'static str) -> SchemaGenerator {
-  SchemaSettings::draft2020_12()
-    .for_deserialize()
-    .with(|settings| {
-      settings.definitions_path = definitions_path.into();
-      settings.meta_schema = None;
-    })
-    .into_generator()
-}
-
 /// The server over one client.
 pub struct ExplorerServer {
   client: Arc<Explorer>,
@@ -220,8 +209,8 @@ impl ExplorerServer {
 }
 
 fn listed(tool: &ExplorerTool) -> Tool {
-  let input = generated(|generator| tool.input(generator));
-  let output = generated(|generator| tool.output(generator));
+  let input = generated(Contract::Deserialize, |generator| tool.input(generator));
+  let output = generated(Contract::Deserialize, |generator| tool.output(generator));
   let mut listed = Tool::new(tool.name, tool.description, input);
   // Each reads the web and changes nothing on this machine, which lets a harness send a turn's calls side by
   // side.
@@ -233,36 +222,6 @@ fn listed(tool: &ExplorerTool) -> Tool {
   listed.output_schema = Some(Arc::new(output));
   listed.annotations = Some(annotations);
   listed
-}
-
-/// The schema `make` writes, standing on its own with only the definitions it refers to.
-fn generated(make: impl FnOnce(&mut SchemaGenerator) -> Schema) -> JsonObject {
-  let mut generator = generator("/$defs");
-  let schema = make(&mut generator);
-  let definitions = generator.take_definitions(true);
-
-  standing_alone(schema, &definitions)
-}
-
-/// A schema made to stand on its own: an object at its root, with every definition it refers to beside it.
-fn standing_alone(schema: Schema, definitions: &Map<String, Value>) -> JsonObject {
-  let mut object = match schema.to_value() {
-    Value::Object(object) if object.contains_key("$ref") => {
-      let mut wrapped = Map::new();
-
-      wrapped.insert("allOf".into(), Value::Array(vec![Value::Object(object)]));
-      wrapped.insert("type".into(), "object".into());
-      wrapped
-    }
-    Value::Object(object) => object,
-    _ => Map::from_iter([("type".to_owned(), Value::from("object"))]),
-  };
-
-  if !definitions.is_empty() {
-    object.insert("$defs".into(), Value::Object(definitions.clone()));
-  }
-
-  object
 }
 
 impl ServerHandler for ExplorerServer {

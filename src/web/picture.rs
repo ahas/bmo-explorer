@@ -2,7 +2,6 @@
 //! helper's socket」, `picture`). It is fetched by the same checked direct road the keeping of a search's pictures takes, so a
 //! picture a run can see here is one the runner can keep once the run ends.
 
-mod avif;
 pub mod raster;
 
 use crate::web::address::Check;
