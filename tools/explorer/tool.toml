@@ -52,6 +52,7 @@ input = "search_engines.json"
 output = "search_engines.output.json"
 hints = { read_only = true, open_world = true }
 system = true
+fills = ["common/search-engines"]
 
 [[entry]]
 namespace = "explorer"

@@ -283,7 +283,8 @@ the namespace `explorer`, with a JSON body naming the entry by `namespace` and `
   as a link previewer. Its structured content is the answer `explorer_link_preview` gives: `url`, the address
   after every redirect, and `title`, `description`, `siteName` and `image`, each null where the page declares
   none. A page that answers anything but a success is refused with its status.
-- **`explorer/search_engines`,** handed nothing. Its structured content carries:
+- **`explorer/search_engines`,** handed nothing, fills the slot `common/search-engines`. Its structured content
+  carries:
   - `engines`, each engine in the roster's order: `name`, `category`, `korean_native`, `state` (`unknown` where
     it has not been read), and `reason?`, `observed_at?`, `suspended_until?`, `elapsed_ms?` and
     `result_count?`;
