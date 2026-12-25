@@ -23,7 +23,8 @@ use crate::web::picture::{fetch_raster, raster};
 use crate::web::search::SearchRoads;
 
 /// Every entry the executable answers, as its manifest declares them.
-pub const TOOLS: &[&dyn Served] = &[&FetchRaster, &FetchPage, &PreviewLink, &SearchEngines, &SearchImages, &SearchWeb];
+pub const TOOLS: &[&dyn Served] =
+  &[&FetchRaster, &FetchPage, &PreviewLink, &SearchEngines, &SearchImages, &SearchWeb];
 
 /// The store's pacing with its keys under one name, so the requests of one run's reading are paced together and
 /// apart from every other's, across the processes its calls run in.
