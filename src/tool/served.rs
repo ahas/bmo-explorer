@@ -7,8 +7,8 @@ use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::tool::answer::{Answer, CallError};
 use crate::tool::session::Session;
+use crate::tool::{Answer, CallError};
 
 /// A tool, as its author writes it.
 pub trait Tool: Send + Sync + 'static {

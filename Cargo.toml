@@ -21,6 +21,7 @@ license = "MIT"
 [workspace.dependencies]
 axum = { version = "0.8.9", features = ["macros", "multipart", "ws"] }
 base64 = "0.22.1"
+bmo-app-call = { path = "../../base/app-sdk/crates/call" }
 bmo-app-openapi = { path = "../../base/app-sdk/crates/openapi" }
 # No SVG drawing: an SVG is not read here.
 bmo-app-picture = { path = "../../base/app-sdk/crates/picture", default-features = false }
@@ -72,7 +73,8 @@ license.workspace = true
 autotests = false
 
 [dependencies]
-# The base's picture reading and the schemas of the tools.
+# The base's tool call protocol, picture reading and schemas of the tools.
+bmo-app-call.workspace = true
 bmo-app-openapi.workspace = true
 bmo-app-picture.workspace = true
 base64.workspace = true

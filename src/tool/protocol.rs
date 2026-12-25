@@ -3,17 +3,16 @@
 //! tool's `main` answers its call with [`answer_standard_io`].
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::net::UnixStream;
 
-use crate::tool::answer::{Answer, CallError};
 use crate::tool::served::Served;
 use crate::tool::session::Session;
+use crate::tool::{Answer, CallError};
+
+pub use bmo_app_call::{CallBack, Sockets, ask_line};
 
 /// The protocol version this side speaks, as each manifest declares it.
 pub const PROTOCOL: u32 = 1;
@@ -42,78 +41,6 @@ pub struct Handed {
   /// Each shared helper's socket, by the helper's name.
   #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
   pub shared: BTreeMap<String, PathBuf>,
-}
-
-/// What a tool asks on its call-back socket, one JSON object on one line, answered the same way.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
-pub enum CallBack {
-  /// An entry called under the same record, by its full name; answered with its tool result.
-  Call {
-    entry: String,
-    #[serde(default)]
-    arguments: Value,
-  },
-  /// Which entry the record holds claims this address, answered `{"entry": …, "arguments": …}` or
-  /// `{"entry": null}`.
-  Claim { address: String },
-}
-
-/// The sockets a call was handed: its call-back socket into the host and each shared helper's, carried with
-/// the call's record so the tool it calls reaches them.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Sockets {
-  pub callback: Option<PathBuf>,
-  pub shared: BTreeMap<String, PathBuf>,
-}
-
-impl Sockets {
-  /// One thing asked on the call's call-back socket, answered as the host answers it.
-  pub async fn call_back(&self, asked: &CallBack) -> Result<Value, String> {
-    let socket = self.callback.as_deref().ok_or("this call was handed no call-back socket")?;
-
-    ask_line(socket, asked).await
-  }
-
-  /// The socket of the shared helper of this name.
-  pub fn helper(&self, name: &str) -> Result<&Path, String> {
-    self
-      .shared
-      .get(name)
-      .map(PathBuf::as_path)
-      .ok_or_else(|| format!("this call was handed no socket of the shared helper `{name}`"))
-  }
-}
-
-/// One JSON object asked on one line of a socket, and the one line it is answered with read as `R`: how a call
-/// asks its call-back socket and its shared helpers.
-pub async fn ask_line<R: DeserializeOwned>(socket: &Path, asked: &impl Serialize) -> Result<R, String> {
-  let at = socket.display();
-  let stream = UnixStream::connect(socket)
-    .await
-    .map_err(|why| format!("{at} could not be reached: {why}"))?;
-  let (reading, mut writing) = stream.into_split();
-  let mut line =
-    serde_json::to_string(asked).map_err(|why| format!("what was asked could not be written: {why}"))?;
-
-  line.push('\n');
-  writing
-    .write_all(line.as_bytes())
-    .await
-    .map_err(|why| format!("{at} could not be asked: {why}"))?;
-
-  let mut answer = String::new();
-
-  BufReader::new(reading)
-    .read_line(&mut answer)
-    .await
-    .map_err(|why| format!("{at} could not be read: {why}"))?;
-
-  if answer.trim().is_empty() {
-    return Err(format!("{at} answered nothing"));
-  }
-
-  serde_json::from_str(&answer).map_err(|why| format!("the answer of {at} does not read: {why}"))
 }
 
 /// One call answered by the Rust tools of an executable: what `handed` asks, called on the tool of that

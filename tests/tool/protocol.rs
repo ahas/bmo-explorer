@@ -45,12 +45,6 @@ fn what_a_call_is_handed_reads_as_the_host_writes_it() {
     }
   );
   assert_eq!(serde_json::to_value(&read).unwrap()["kind"], "call");
-  assert_eq!(
-    serde_json::from_value::<CallBack>(json!({ "kind": "claim", "address": "https://x" })).unwrap(),
-    CallBack::Claim {
-      address: "https://x".into()
-    }
-  );
 }
 
 #[tokio::test]
