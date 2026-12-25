@@ -221,6 +221,38 @@ fi
 "$pocket" extension withdraw bmo-extension.toml
 '''
 
+# This service's MCP server, offered to the programs agency runs on this machine by a file it reads in the data
+# root's env/harness-servers/ (bmo-agency's docs): the program and what it is started with, naming the token's
+# file and never the token. `held` is the supervisor capability the server stands under; `hosted_at_home` says the
+# tool host's entries of that capability stand beside the server on this machine too.
+[[deploy.step]]
+id = "harness-server"
+phase = "before-flip"
+command = '''
+set -eu
+data="${BMO_DATA_DIR:-$HOME/.local/share/bmo/data}"
+mkdir -p "$data/env/harness-servers"
+file="$data/env/harness-servers/explorer.toml"
+cat > "$file.writing" <<END
+command = "$HOME/.local/share/bmo-explorer/deploy/bin/bmo-explorer"
+args = ["mcp", "--data-root", "$data"]
+held = "web.pages"
+hosted_at_home = true
+
+[env]
+HOME = "$HOME"
+END
+mv "$file.writing" "$file"
+'''
+
+[[deploy.step]]
+id = "harness-server-withdraw"
+phase = "removal"
+command = '''
+set -eu
+rm -f "${BMO_DATA_DIR:-$HOME/.local/share/bmo/data}/env/harness-servers/explorer.toml"
+'''
+
 # the release a person's machine runs, packed as an artifact (bmo-testbed's docs/artifacts.md)
 [artifact]
 keep = ["plugin"]

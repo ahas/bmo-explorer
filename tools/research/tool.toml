@@ -32,7 +32,9 @@ order = 4
 [[line]]
 name = "search"
 shown = ["web/research"]
+branches = ["web/research"]
 
 [[line]]
 name = "browse"
 shown = ["web/research"]
+branches = ["web/research"]

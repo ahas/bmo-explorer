@@ -129,6 +129,10 @@ flowchart TD
 - **A call waits for its answer,** bounded by no clock (docs/web-access.md, 「A read its caller lets go of」);
   a harness that cancels a call drops its read.
 
+A deployment writes `env/harness-servers/explorer.toml` in the data root (`command`, `args`, `held`,
+`hosted_at_home`, `[env]`), which the
+service running agents reads to offer this server to their programs; its removal deletes it.
+
 ## The harness plugin
 
 - **`plugin/skills/bmo-explorer/SKILL.md`** is the `bmo-explorer` skill: how a session calls the web tools the
