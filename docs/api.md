@@ -222,7 +222,7 @@ alone, as long as the branch runs.
   - where the reading is closing with its record;
   - where the record names no `run` or no `branchesAt`: the run was not launched with a branch allowance;
   - where the angle is empty.
-- **The branch is asked for once:** `POST /branches` at the record's `branchesAt`, with a JSON body of `run`,
+- **The branch is asked for** by `POST /branches` at the record's `branchesAt`, with a JSON body of `run`,
   the record's run id, and `angle`, the angle with its surrounding blanks taken off. It goes under
   `Authorization: Bearer` with explorer's identity key, `env/identity/explorer.token` under the data root, and
   no other credential; where no key stands it goes with none. The request
@@ -230,6 +230,11 @@ alone, as long as the branch runs.
   allowance, seats the branch in the common co-worker pool on the run's own road and carries it until it ends;
   this repository counts no branch. A call that ends before its branch has — its caller gone — drops the
   request, which that unit reads as the caller letting go of its branch.
+- **A unit that went away is asked the same again:** where the request cannot be made, it or its answer breaks
+  off, or the answer is 503 with the code `stopping`, the same `POST /branches` is sent again after 1 second, the
+  wait doubling to 10. It is given up 5 minutes after the first failure in a row, with that failure's `BRANCH
+  FAILED` line; a request held longer than 10 seconds before it failed begins a new row. The reading's close ends
+  the waiting at once.
 - **200 answers how the branch ended:** `index`, the branch's number counted per run from 1; `state`,
   `completed`, `stopped` or `failed`; `notes`, what the branch wrote; and `reason`, why it failed. A `completed`
   branch answers its notes framed as unchecked working notes, between `BRANCH <n> REPORT (working notes from a
@@ -240,9 +245,9 @@ alone, as long as the branch runs.
 - **409 with the code `branch-refused`** is that unit's refusal, answered as `BRANCH REFUSED: <error>.
   Write the result from what you already have.` with the sentence it gave as `error`: the run no longer running,
   the run allowed no branches, or the allowance spent.
-- **Any other answer,** or a request that could not be made or whose answer does not read, answers `BRANCH
-  FAILED: <why>. Write the result from what you already have.`, saying what that unit answered or why it
-  could not be asked.
+- **Any other answer,** one that does not read among them, answers `BRANCH FAILED: <why>. Write the result from
+  what you already have.`, saying what that unit answered; a unit given up on answers the same with why it could
+  not be asked.
 - **The reading closing drops its branches:** as the helper is asked to end, every request still waiting is
   dropped, which that unit reads as the caller letting go of its branch, and the call answers `BRANCH
   REFUSED: this research reading is closing.` No branch is asked for after it.

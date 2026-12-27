@@ -12,6 +12,8 @@ use bmo_explorer::web_helper::run::{Research, WebRun};
 use serde_json::{Value, json};
 
 const WRITE_ON: &str = "Write the result from what you already have.";
+// How long a request is sent again in a test.
+const SHORT: Duration = Duration::from_millis(50);
 
 // One request the stand-in branching unit heard: its method, its path, its bearer and its body.
 #[derive(Clone, Debug)]
@@ -28,6 +30,8 @@ enum Answering {
   With(StatusCode, Value),
   // The status a request under the key is answered with; every other request is answered as completed.
   RefusingKey(StatusCode),
+  // The first request is answered as the unit stopping, every later one as completed.
+  StoppingOnce,
   Holding,
 }
 
@@ -84,6 +88,14 @@ async fn answered(stand: Arc<Stand>, request: axum::extract::Request) -> axum::r
       (*status, axum::Json(json!({ "error": "not under this key" }))).into_response()
     }
     Answering::RefusingKey(_) => {
+      axum::Json(json!({ "index": 1, "state": "completed", "notes": "the notes" })).into_response()
+    }
+    Answering::StoppingOnce if stand.heard().len() == 1 => (
+      StatusCode::SERVICE_UNAVAILABLE,
+      axum::Json(json!({ "code": "stopping", "error": "the unit is stopping" })),
+    )
+      .into_response(),
+    Answering::StoppingOnce => {
       axum::Json(json!({ "index": 1, "state": "completed", "notes": "the notes" })).into_response()
     }
     Answering::Holding => {
@@ -252,6 +264,31 @@ async fn the_branching_unit_s_refusal_is_answered_as_a_refusal() {
   assert_eq!(heard.len(), 1);
 }
 
+// A unit that answers it is stopping is asked the same again, and the branch's end is read; a 503 under no such
+// code stands.
+#[tokio::test]
+async fn a_branch_its_unit_stopped_under_is_asked_again() {
+  let (stand, at) = unit(Answering::StoppingOnce).await;
+  let mut run = reading(research(Some(&at)));
+
+  run.branches = Branches::new().asking_again_for(SHORT);
+
+  let answer = open(&run, "an angle").await;
+
+  assert!(answer.starts_with("BRANCH 1 REPORT"), "{answer}");
+
+  let heard = stand.heard();
+
+  assert_eq!(heard.len(), 2);
+  assert_eq!(heard[0].body, heard[1].body);
+
+  let (answer, heard) =
+    asked_once(StatusCode::SERVICE_UNAVAILABLE, json!({ "code": "unavailable", "error": "no seat" })).await;
+
+  assert!(answer.starts_with("BRANCH FAILED"), "{answer}");
+  assert_eq!(heard.len(), 1);
+}
+
 // Any other answer, and a branching unit that cannot be asked, answer a failure line.
 #[tokio::test]
 async fn any_other_answer_is_a_failure() {
@@ -284,7 +321,11 @@ async fn any_other_answer_is_a_failure() {
 
   drop(closed);
 
-  let answer = open(&reading(research(Some(&at))), "an angle").await;
+  let mut run = reading(research(Some(&at)));
+
+  run.branches = Branches::new().asking_again_for(SHORT);
+
+  let answer = open(&run, "an angle").await;
 
   assert!(
     answer.starts_with(

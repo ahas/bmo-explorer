@@ -1,12 +1,15 @@
 //! A research run's branches (docs/api.md, 「The research branch」): each branch asked of the unit that gave the
 //! run its branches, which holds the allowance and carries the branch, and its end framed as working notes or
-//! the refusal. The reading's close drops every request still waiting.
+//! the refusal. A request that unit went away from is sent again. The reading's close drops every request still
+//! waiting.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::watch;
+use tokio::time::{Instant, sleep};
 
 use crate::web_helper::run::{Research, WebRun};
 
@@ -21,6 +24,14 @@ const NO_ANGLE: &str = "a branch needs its whole angle written out";
 
 // The code a branch is refused under.
 const BRANCH_REFUSED: &str = "branch-refused";
+// The code a unit answers a waiting branch under as it stops, keeping the branch for the same request.
+const STOPPING: &str = "stopping";
+
+// The waits between two sends of one request, doubling from the first to the longest.
+const FIRST_PAUSE: Duration = Duration::from_secs(1);
+const LONGEST_PAUSE: Duration = Duration::from_secs(10);
+// How long after the first failure in a row a request is still sent again.
+const ASKED_AGAIN_FOR: Duration = Duration::from_secs(5 * 60);
 
 /// Explorer's identity key under the data root, which the deployment makes.
 pub const IDENTITY_FILE: &str = "env/identity/explorer.token";
@@ -31,6 +42,7 @@ pub struct Branches {
   client: reqwest::Client,
   closing: watch::Sender<bool>,
   key_file: Option<PathBuf>,
+  asked_again_for: Duration,
 }
 
 impl Default for Branches {
@@ -45,12 +57,19 @@ impl Branches {
       client: reqwest::Client::new(),
       closing: watch::Sender::new(false),
       key_file: None,
+      asked_again_for: ASKED_AGAIN_FOR,
     }
   }
 
   /// The branches asked under the key the data root holds first, where it holds one.
   pub fn keyed(mut self, data_root: &Path) -> Self {
     self.key_file = Some(data_root.join(IDENTITY_FILE));
+    self
+  }
+
+  /// The branches whose request is sent again for this long after its unit went away.
+  pub fn asking_again_for(mut self, span: Duration) -> Self {
+    self.asked_again_for = span;
     self
   }
 
@@ -136,14 +155,11 @@ pub async fn open(run: &WebRun, angle: &str) -> String {
     return refused(NO_ANGLE);
   }
 
-  let request = branches
-    .client
-    .post(format!("{at}/branches"))
-    .json(&json!({ "run": id, "angle": angle }));
-  let sent = branches.sent(request);
+  let url = format!("{at}/branches");
+  let body = json!({ "run": id, "angle": angle });
 
   tokio::select! {
-    answer = asked(sent) => answer,
+    answer = asked(branches, &url, &body) => answer,
     _ = closing.wait_for(|closing| *closing) => refused(CLOSING),
   }
 }
@@ -169,50 +185,107 @@ struct BranchEnd {
   reason: Option<String>,
 }
 
-// The branch asked for, and its end or the refusal framed as the run reads it.
-async fn asked(sent: impl Future<Output = reqwest::Result<reqwest::Response>>) -> String {
-  let answered = match sent.await {
+// One send of the request: the answer the run reads, or the failure it reads where the unit stays away.
+enum Sent {
+  Answered(String),
+  Away { failure: String, connected: bool },
+}
+
+// The branch asked for, the same request again while its unit is away, and its end or the refusal framed as the
+// run reads it.
+async fn asked(branches: &Branches, url: &str, body: &Value) -> String {
+  let mut away_since = None;
+  let mut pause = FIRST_PAUSE;
+
+  loop {
+    let began = Instant::now();
+    let (failure, connected) = match sent(branches.sent(branches.client.post(url).json(body))).await {
+      Sent::Answered(answer) => return answer,
+      Sent::Away { failure, connected } => (failure, connected),
+    };
+
+    // A request held longer than any pause was taken up, so the failures before it are not in a row with this one.
+    if connected && began.elapsed() > LONGEST_PAUSE {
+      away_since = None;
+      pause = FIRST_PAUSE;
+    }
+
+    let since = *away_since.get_or_insert_with(Instant::now);
+    let left = branches.asked_again_for.saturating_sub(since.elapsed());
+
+    if left.is_zero() {
+      return failure;
+    }
+
+    sleep(pause.min(left)).await;
+    pause = (pause * 2).min(LONGEST_PAUSE);
+  }
+}
+
+async fn sent(request: impl Future<Output = reqwest::Result<reqwest::Response>>) -> Sent {
+  let answered = match request.await {
     Ok(answered) => answered,
     Err(why) => {
-      return unanswered(&format!(
+      let failure = unanswered(&format!(
         "the unit that gave this run its branches could not be asked POST /branches: {why}"
       ));
+
+      // A request that could not be built fails the same way every time.
+      return if why.is_builder() {
+        Sent::Answered(failure)
+      } else {
+        Sent::Away {
+          failure,
+          connected: !why.is_connect(),
+        }
+      };
     }
   };
   let status = answered.status();
   let text = match answered.text().await {
     Ok(text) => text,
     Err(why) => {
-      return unanswered(&format!(
-        "the answer to POST /branches from the unit that gave this run its branches could not be read: {why}"
-      ));
+      return Sent::Away {
+        failure: unanswered(&format!(
+          "the answer to POST /branches from the unit that gave this run its branches could not be read: {why}"
+        )),
+        connected: true,
+      };
     }
   };
 
   if status.is_success() {
-    return match serde_json::from_str::<BranchEnd>(&text) {
+    return Sent::Answered(match serde_json::from_str::<BranchEnd>(&text) {
       Ok(end) => ended(&end),
       Err(why) => unanswered(&format!(
         "the answer to POST /branches from the unit that gave this run its branches does not read: {why}"
       )),
-    };
+    });
   }
 
   let said: Option<Value> = serde_json::from_str(&text).ok();
   let field = |name: &str| said.as_ref().and_then(|said| said.get(name)).and_then(Value::as_str);
-  let why = field("error").map(|error| error.trim().trim_end_matches('.').to_owned());
+  let error = field("error").map(|error| error.trim().trim_end_matches('.').to_owned());
 
-  match why {
-    Some(why) if status == reqwest::StatusCode::CONFLICT && field("code") == Some(BRANCH_REFUSED) => {
-      refused(&why)
-    }
-    why => {
-      let why = why.unwrap_or_else(|| text.trim().chars().take(300).collect());
+  if let Some(why) = &error
+    && status == reqwest::StatusCode::CONFLICT
+    && field("code") == Some(BRANCH_REFUSED)
+  {
+    return Sent::Answered(refused(why));
+  }
 
-      unanswered(&format!(
-        "the unit that gave this run its branches answered POST /branches with {status}: {why}"
-      ))
+  let why = error.unwrap_or_else(|| text.trim().chars().take(300).collect());
+  let failure = unanswered(&format!(
+    "the unit that gave this run its branches answered POST /branches with {status}: {why}"
+  ));
+
+  if status == reqwest::StatusCode::SERVICE_UNAVAILABLE && field("code") == Some(STOPPING) {
+    Sent::Away {
+      failure,
+      connected: true,
     }
+  } else {
+    Sent::Answered(failure)
   }
 }
 
