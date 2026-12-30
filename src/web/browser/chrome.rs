@@ -19,6 +19,7 @@ use super::{
 };
 use crate::web::clock::now_ms;
 use crate::web::error::{Failure, WebError, WebResult};
+use crate::web::page_language::PageLanguage;
 
 /// The answer to a dialog a page opened, as `Page.handleJavaScriptDialog` takes it: accepted or dismissed as
 /// `accepts_dialog` says of the kind the opening event names.
@@ -26,8 +27,15 @@ pub fn dialog_answer(opening: &Value) -> Value {
   json!({ "accept": accepts_dialog(opening["type"].as_str().unwrap_or_default()) })
 }
 
-/// The arguments Chrome is started with on its private display.
-pub fn launch_arguments(chrome: &str, profile: &Path, port: u16, proxy_port: u16) -> Vec<String> {
+/// The arguments Chrome is started with on its private display, preferring `languages` in their order, or its
+/// own where there are none.
+pub fn launch_arguments(
+  chrome: &str,
+  profile: &Path,
+  port: u16,
+  proxy_port: u16,
+  languages: &[String],
+) -> Vec<String> {
   let mut arguments = vec![
     chrome.to_owned(),
     format!("--user-data-dir={}", profile.display()),
@@ -45,6 +53,9 @@ pub fn launch_arguments(chrome: &str, profile: &Path, port: u16, proxy_port: u16
 
   arguments.extend(super::detached::DETACHED.detached_arguments.iter().cloned());
   arguments.extend(proxy::chrome_arguments(proxy_port));
+  if !languages.is_empty() {
+    arguments.push(format!("--accept-lang={}", languages.join(",")));
+  }
   arguments.push("about:blank".into());
   arguments
 }
@@ -172,6 +183,7 @@ fn free_loopback_port() -> WebResult<u16> {
 /// Standard Chrome, by its executable.
 pub struct Chrome {
   chrome: String,
+  language: PageLanguage,
 }
 
 impl Chrome {
@@ -181,7 +193,16 @@ impl Chrome {
   }
 
   pub fn at(chrome: String) -> Self {
-    Self { chrome }
+    Self {
+      chrome,
+      language: PageLanguage::default(),
+    }
+  }
+
+  /// Asking pages in `language`.
+  pub fn asking_in(mut self, language: PageLanguage) -> Self {
+    self.language = language;
+    self
   }
 
   // A place for a start, where what a start runs stands on this machine.
@@ -199,6 +220,7 @@ impl Chrome {
   }
 
   async fn started(&self, guard: &UrlGuard, place: Option<places::Place>) -> WebResult<Box<dyn Running>> {
+    let languages = self.language.browser_languages()?;
     let setpriv = display::setpriv();
     let temp = std::env::temp_dir();
 
@@ -233,7 +255,7 @@ impl Chrome {
       }
     };
 
-    match self.launch(guard, &setpriv, &profile_dir, &display, &proxy).await {
+    match self.launch(guard, &setpriv, &profile_dir, &display, &proxy, &languages).await {
       Ok((child, connection, watch)) => Ok(Box::new(ChromeRunning {
         child,
         display,
@@ -265,6 +287,7 @@ impl Chrome {
     profile_dir: &Path,
     display: &display::PrivateDisplay,
     proxy: &proxy::PinnedProxy,
+    languages: &[String],
   ) -> Result<Launched, Box<LaunchFailure>> {
     let port = free_loopback_port().map_err(|error| failure(None, error))?;
     let environment = launch_environment(
@@ -276,7 +299,7 @@ impl Chrome {
     );
     let mut child = Command::new(setpriv)
       .args(["--pdeathsig", "SIGKILL"])
-      .args(launch_arguments(&self.chrome, profile_dir, port, proxy.port))
+      .args(launch_arguments(&self.chrome, profile_dir, port, proxy.port, languages))
       .env_clear()
       .envs(environment)
       .stdin(Stdio::null())

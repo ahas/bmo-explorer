@@ -63,7 +63,7 @@ fn a_firefox_that_ends_before_it_listens_is_failed_with_the_last_line_written() 
 
 #[test]
 fn the_copy_is_told_to_send_everything_through_the_proxy_and_keep_its_cache_and_downloads_inside() {
-  let preferences = start_preferences(4000, Path::new("/srv/profiles/.bmo-web-firefox-1"));
+  let preferences = start_preferences(4000, Path::new("/srv/profiles/.bmo-web-firefox-1"), &[]);
 
   for line in [
     "user_pref(\"remote.prefs.recommended\", false);",
@@ -82,6 +82,23 @@ fn the_copy_is_told_to_send_everything_through_the_proxy_and_keep_its_cache_and_
   ] {
     assert!(preferences.lines().any(|written| written == line), "{line}");
   }
+}
+
+#[test]
+fn the_copy_prefers_the_page_language_and_keeps_its_own_where_none_is_set() {
+  let asked = |languages: &[String]| {
+    start_preferences(4000, Path::new("/srv/profiles/.bmo-web-firefox-1"), languages)
+      .lines()
+      .filter(|line| line.contains("intl.accept_languages"))
+      .map(str::to_owned)
+      .collect::<Vec<_>>()
+  };
+
+  assert_eq!(
+    asked(&["de-DE".into(), "de".into()]),
+    ["user_pref(\"intl.accept_languages\", \"de-DE,de\");"]
+  );
+  assert_eq!(asked(&[]), [""; 0]);
 }
 
 #[test]

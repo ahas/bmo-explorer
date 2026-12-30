@@ -12,6 +12,9 @@ dependency direction owns it and the ones above read it through that service's A
 only what it uses itself, since the same thing kept in several places is the wrong structure (archive document
 #301, 「원칙」).
 
+One exception to (a): the installation's `language` is read from its `env/receiver.toml`, that key alone, for the
+page language (`docs/api.md`, 「Settings and data」).
+
 This repository is `bmo-explorer`: the client of its seven web operations, the MCP server `bmo-explorer mcp` and
 its `bmo-explorer` skill, the web tools a tool host places, the shared web helper and the site contract.
 `docs/api.md` is everything it serves; the one service it calls is the unit that gave a research run its branches,

@@ -38,6 +38,7 @@ use tokio::task::JoinHandle;
 use crate::web::classify::{Fetched, classify};
 use crate::web::clock::{self, Clock};
 use crate::web::error::{Failure, WebError, WebResult};
+use crate::web::page_language::PageLanguage;
 use crate::web::vision::Vision;
 
 pub use chrome::{launch_arguments, launch_environment};
@@ -178,11 +179,12 @@ pub type Pace = Arc<dyn Fn(String) -> Pin<Box<dyn Future<Output = WebResult<()>>
 pub type InLine = Arc<dyn Fn(bool) + Send + Sync>;
 
 /// This machine's browser (docs/web-access.md, 「Which browser」): Firefox on a copy of the owner's profile, and
-/// no other, where the machine has one; Chrome on a temporary profile otherwise.
-pub fn on_this_machine(guard: UrlGuard) -> Arc<dyn BrowserFetcher> {
+/// no other, where the machine has one; Chrome on a temporary profile otherwise. Each start asks pages in the
+/// page language as it stands then.
+pub fn on_this_machine(guard: UrlGuard, language: PageLanguage) -> Arc<dyn BrowserFetcher> {
   match firefox::Firefox::on_this_machine() {
-    Some(firefox) => Arc::new(Browser::new(guard, Box::new(firefox))),
-    None => Arc::new(Browser::new(guard, Box::new(chrome::Chrome::installed()))),
+    Some(firefox) => Arc::new(Browser::new(guard, Box::new(firefox.asking_in(language)))),
+    None => Arc::new(Browser::new(guard, Box::new(chrome::Chrome::installed().asking_in(language)))),
   }
 }
 

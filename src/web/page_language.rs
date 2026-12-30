@@ -10,7 +10,7 @@ use std::sync::{LazyLock, Mutex};
 use serde::Deserialize;
 
 use crate::web::error::{Failure, WebError, WebResult};
-use crate::web::search::language::{Language, accept_language};
+use crate::web::search::language::{Language, accept_language, preferred_languages};
 
 /// The settings file's name in this repository's folder of the data root.
 pub const FILE: &str = "pages.toml";
@@ -85,6 +85,15 @@ impl PageLanguage {
     Language::named(&written.language)
       .map(Some)
       .ok_or_else(|| refused("`language` is no language tag".to_owned()))
+  }
+
+  /// The languages a browser started now prefers, in order; none where no language is set, which leaves it
+  /// its own.
+  pub fn browser_languages(&self) -> WebResult<Vec<String>> {
+    Ok(match self.read()? {
+      Some(language) => preferred_languages(Some(&language)),
+      None => Vec::new(),
+    })
   }
 
   /// `Accept-Language` of a page read as the settings stand now.

@@ -34,6 +34,7 @@ use super::{
 };
 use crate::web::clock::now_ms;
 use crate::web::error::{Failure, WebError, WebResult};
+use crate::web::page_language::PageLanguage;
 
 /// The words Firefox announces its WebDriver BiDi endpoint with on its error stream, the endpoint after them.
 const ANNOUNCED: &str = "WebDriver BiDi listening on ";
@@ -88,12 +89,15 @@ pub fn snap_scope(executable: &str) -> String {
 /// name prefetching or speculative connection, and WebRTC through the proxy only; the disk cache off and, with
 /// every download, inside the copy at `folder`, so they go with it and nothing lands in the owner's own download
 /// folder; no session restored and no default-browser check; and its window, on a screen nobody looks at,
-/// behaving as focused, as a person's window does.
-pub fn start_preferences(proxy_port: u16, folder: &Path) -> String {
+/// behaving as focused, as a person's window does; and `languages` preferred in their order, or the profile's own
+/// where there are none.
+pub fn start_preferences(proxy_port: u16, folder: &Path, languages: &[String]) -> String {
   let inside = |name: &str| Value::from(folder.join(name).to_string_lossy().into_owned());
   let (cache, downloads) = (inside("cache"), inside("downloads"));
 
-  [
+  let preferred = (!languages.is_empty())
+    .then(|| format!("user_pref(\"intl.accept_languages\", {});", Value::from(languages.join(","))));
+  let mut lines = vec![
     "user_pref(\"remote.prefs.recommended\", false);".to_owned(),
     "user_pref(\"network.proxy.type\", 1);".to_owned(),
     "user_pref(\"network.proxy.http\", \"127.0.0.1\");".to_owned(),
@@ -122,9 +126,10 @@ pub fn start_preferences(proxy_port: u16, folder: &Path) -> String {
     "user_pref(\"browser.startup.page\", 0);".to_owned(),
     "user_pref(\"browser.shell.checkDefaultBrowser\", false);".to_owned(),
     "user_pref(\"focusmanager.testmode\", true);".to_owned(),
-  ]
-  .join("\n")
-    + "\n"
+  ];
+
+  lines.extend(preferred);
+  lines.join("\n") + "\n"
 }
 
 // The locale Firefox runs in where its caller names none (docs/web-access.md, 「How the browser is started」).
@@ -471,6 +476,7 @@ pub struct Firefox {
   owner: PathBuf,
   scope: String,
   runtime: PathBuf,
+  language: PageLanguage,
 }
 
 impl Firefox {
@@ -502,11 +508,19 @@ impl Firefox {
       firefox,
       profiles,
       owner,
+      language: PageLanguage::default(),
     })
+  }
+
+  /// Asking pages in `language`.
+  pub fn asking_in(mut self, language: PageLanguage) -> Self {
+    self.language = language;
+    self
   }
 
   async fn started(&self, guard: &UrlGuard, place: Option<places::Place>) -> WebResult<Box<dyn Running>> {
     let unavailable = |why: String| WebError::new(why, Failure::BrowserUnavailable);
+    let languages = self.language.browser_languages()?;
     copy::reap_stale(&self.profiles, &self.owner, now_ms(), &profile::LiveProcesses).await;
 
     let folder = copy::make(&self.owner, &self.profiles, &profile::LiveProcesses)
@@ -527,8 +541,9 @@ impl Firefox {
         return Err(unavailable(format!("Firefox's proxy could not start: {why}")));
       }
     };
-    let preferences = std::fs::write(folder.join("user.js"), start_preferences(proxy.port, &folder))
-      .map_err(|why| unavailable(format!("Firefox's preferences could not be written: {why}")));
+    let preferences =
+      std::fs::write(folder.join("user.js"), start_preferences(proxy.port, &folder, &languages))
+        .map_err(|why| unavailable(format!("Firefox's preferences could not be written: {why}")));
     let launched = match preferences {
       Ok(()) => self.launch(guard, &folder, &display).await,
       Err(error) => Err(Box::new(Launch::default().failed(error))),

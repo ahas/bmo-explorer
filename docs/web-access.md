@@ -41,8 +41,14 @@
   - An identity sets `User-Agent`, `sec-ch-ua`, `sec-ch-ua-mobile` and `sec-ch-ua-platform`
     together, so the four never disagree.
   - Sent with them: `Accept`, `Accept-Language`, `Accept-Encoding`, `Sec-Fetch-*`, and the upgrade and priority
-    headers. A page read asks for `ko-KR`, `ko`, `en-US`, `en`; a search engine's request asks for the
-    search's language, then `en-US`, `en` (「Order and mixing」).
+    headers. A search engine's request asks for the search's language, then `en-US`, `en` (「Order and mixing」).
+- **The page language** is one value (docs/api.md, 「Settings and data」), and every read that is not a search
+  asks in it: a page, a link preview, a picture, a site tool's request and the browser.
+  - A language set is asked for as a search's is: its tag with its likeliest region, the language, then `en-US`,
+    `en`.
+  - With none set a direct request asks for `mul`, multiple languages, so no language is put ahead and the site
+    answers in its own; a request with no `Accept-Language`, or with `*`, is refused by some sites. A browser
+    keeps its own, since `mul` would show in the page's `navigator.language`.
 - **Who uses which:**
   - Page fetches use the Linux desktop identity, but for a link preview's read (below).
   - A search engine keeps one identity, written in its recipe, and moves to the next only when a
@@ -290,6 +296,9 @@
     it answer false, as a person's browser answers. The owner's complaint was bot blocking, and a browser
     that announces automation defeats his order of 2026-11-17; the same holds for the browser that tops up
     his DeepSeek balance on the same profile.
+- **The page language is given to the browser as it starts,** where one is set: Chrome by `--accept-lang`,
+  Firefox by `intl.accept_languages` in the copy's `user.js`, which leaves the owner's profile as it was. A
+  browser already running keeps the one it started with.
 - **Chrome on a temporary profile:** `/usr/bin/google-chrome` (`BMO_CHROME_PATH`) stable non-headless,
   with a fresh temporary `--user-data-dir` and a loopback DevTools endpoint. The arguments it adds for a
   detached session and the session variables it clears are built in beside the code that starts it. It

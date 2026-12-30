@@ -55,7 +55,7 @@
 - **Every road passes the reading's checks,** whatever shape its request takes: each hop's address is checked
   and connected to as it passed, each hop is paced per host, and a redirect is followed one checked hop at a time
   (docs/web-access.md, 「Address checks」 and 「Pacing」). A `page` and a `head` keep their own request: the
-  browser's name and language and the tool's own headers, with no cookies kept between them.
+  browser's name, the page language and the tool's own headers, with no cookies kept between them.
 - **The research guard stands round every call,** in the record's web reading:
   - a tool that reads through the engines is held to the same refusals the plain web search is,
     and its answer counts as a search;

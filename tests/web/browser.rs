@@ -13,7 +13,7 @@ use std::sync::atomic::Ordering;
 #[test]
 fn chrome_is_launched_off_every_persons_session() {
   let profile = Path::new("/tmp/bmo-web-chrome-x");
-  let arguments = launch_arguments("/usr/bin/google-chrome", profile, 9222, 4000);
+  let arguments = launch_arguments("/usr/bin/google-chrome", profile, 9222, 4000, &[]);
   let environment = launch_environment(
     [("DISPLAY".to_owned(), ":0".to_owned()), ("HOME".to_owned(), "/srv/user".to_owned())],
     ":9",
@@ -37,6 +37,20 @@ fn chrome_is_launched_off_every_persons_session() {
   assert_eq!(environment["DISPLAY"], ":9");
   assert_eq!(environment["DBUS_SESSION_BUS_ADDRESS"], "disabled:");
   assert_eq!(environment["XDG_CACHE_HOME"], "/tmp/bmo-web-chrome-x/cache");
+}
+
+#[test]
+fn chrome_prefers_the_page_language_and_keeps_its_own_where_none_is_set() {
+  let profile = Path::new("/tmp/bmo-web-chrome-x");
+  let asked = |languages: &[String]| {
+    launch_arguments("/usr/bin/google-chrome", profile, 9222, 4000, languages)
+      .into_iter()
+      .filter(|argument| argument.starts_with("--accept-lang"))
+      .collect::<Vec<_>>()
+  };
+
+  assert_eq!(asked(&["de-DE".into(), "de".into()]), ["--accept-lang=de-DE,de"]);
+  assert_eq!(asked(&[]), [""; 0]);
 }
 
 // Carried from packages/web/browser-fetch.test.ts: a navigation error is the guard's refusal where one was recorded, and a transport failure where none was
