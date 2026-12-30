@@ -2,7 +2,6 @@
 //! query is written in, decided one way for every language from the built-in model (`lid.176.NOTICE.md`) and
 //! the Unicode data.
 
-use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use fasttext::FastText;
@@ -49,7 +48,8 @@ impl Language {
   /// unsure of them, their script names the language.
   pub fn of(query: &str) -> Option<Self> {
     let scripts = CodePointMapData::<Script>::new();
-    let mut counts: HashMap<Script, usize> = HashMap::new();
+    // In the order first seen, so a tie goes to the script the query opens with.
+    let mut counts: Vec<(Script, usize)> = Vec::new();
     let others: String = query
       .chars()
       .map(|c| {
@@ -61,7 +61,10 @@ impl Language {
           Script::Common | Script::Inherited => c,
           _ => {
             if c.is_alphabetic() {
-              *counts.entry(script).or_default() += 1;
+              match counts.iter_mut().find(|(one, _)| *one == script) {
+                Some((_, count)) => *count += 1,
+                None => counts.push((script, 1)),
+              }
             }
             c
           }
@@ -79,8 +82,7 @@ impl Language {
       .and_then(|found| Self::named(found.label.strip_prefix("__label__")?));
 
     sure.or_else(|| {
-      let (script, _) =
-        counts.into_iter().max_by_key(|(script, count)| (*count, script.to_icu4c_value()))?;
+      let (script, _) = counts.into_iter().rev().max_by_key(|(_, count)| *count)?;
 
       Self::named(&format!("und-{}", PropertyNamesShort::<Script>::new().get(script)?))
     })
