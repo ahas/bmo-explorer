@@ -1,4 +1,5 @@
 use crate::web::testing::StandingClock;
+use bmo_app_testing::HeldPort;
 use std::collections::{BTreeMap, HashMap};
 use std::future::Future;
 use std::net::IpAddr;
@@ -238,9 +239,7 @@ async fn a_name_the_road_resolver_has_nothing_for_fails_the_read() {
 
 #[tokio::test]
 async fn a_road_whose_resolver_does_not_stand_fails_the_read() {
-  let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
-  let dead = listener.local_addr().unwrap().port();
-  drop(listener);
+  let dead = HeldPort::take().number;
 
   let (_folder, roads) = file(&written(PROXY, None, Some(&at(dead)), None));
   let pass = guard(&checking(Arc::new(Never)), roads);

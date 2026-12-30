@@ -1,4 +1,6 @@
 use crate::web::testing::MemoryPacing;
+use bmo_app_testing::HeldPort;
+use std::net::Ipv6Addr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -320,10 +322,7 @@ async fn any_other_answer_is_a_failure() {
 
   assert!(answer.starts_with("BRANCH FAILED: the answer to POST /branches from the unit that gave this run its branches does not read"));
 
-  let closed = tokio::net::TcpListener::bind("[::1]:0").await.unwrap();
-  let at = format!("http://{}", closed.local_addr().unwrap());
-
-  drop(closed);
+  let at = HeldPort::take_at(Ipv6Addr::LOCALHOST).url();
 
   let mut run = reading(research(Some(&at)));
 

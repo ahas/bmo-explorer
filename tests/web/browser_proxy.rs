@@ -1,3 +1,4 @@
+use bmo_app_testing::HeldPort;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
@@ -89,9 +90,7 @@ async fn ask(proxy: u16, head: &str) -> String {
 
 // A port nothing stands on, which is how a road that was set and does not answer is met.
 async fn dead_port() -> u16 {
-  let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
-
-  listener.local_addr().unwrap().port()
+  HeldPort::take().number
 }
 
 // Carried from packages/web/pinned-proxy.test.ts: sends a plain request as the origin sees it, on a connection that ends with the answer

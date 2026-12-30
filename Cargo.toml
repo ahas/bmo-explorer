@@ -23,6 +23,8 @@ axum = { version = "0.8.9", features = ["macros", "multipart", "ws"] }
 base64 = "0.22.1"
 bmo-app-call = { path = "../../base/app-sdk/crates/call" }
 bmo-app-openapi = { path = "../../base/app-sdk/crates/openapi" }
+# The port a test holds until its process ends.
+bmo-app-testing = { path = "../../base/app-sdk/crates/testing" }
 # A query's language: the model that reads it, and the Unicode data its tags and scripts are read by. ICU4X
 # holds to the set's shared line.
 fasttext = "0.8.1"
@@ -135,6 +137,8 @@ url.workspace = true
 
 [dev-dependencies]
 axum.workspace = true
+# The port a test holds until its process ends.
+bmo-app-testing.workspace = true
 # The built-in language model's checksum.
 sha2.workspace = true
 # A test's own folder and files, gone with it.
