@@ -15,7 +15,17 @@ fn a_querys_language_and_region_are_read_from_how_it_is_written() {
     ("ベランダ レタス 育て方", Some("ja-JP")),
     ("как вырастить салат на балконе", Some("ru-RU")),
     ("วิธีปลูกผักสลัดที่ระเบียง", Some("th-TH")),
+    ("recette facile pour le dîner", Some("fr-FR")),
+    ("por qué mi pan no sube", Some("es-ES")),
+    ("che tempo fa domani in montagna", Some("it-IT")),
+    ("jak naprawić cieknący kran", Some("pl-PL")),
+    ("why does my bread not rise", Some("en-US")),
     ("NVIDIA RTX 5090", None),
+    ("ThinkPad X1 Carbon", None),
+    ("Raspberry Pi 5", None),
+    ("Ada Lovelace", None),
+    ("Docker Compose", None),
+    ("NullPointerException", None),
   ] {
     assert_eq!(tag(Language::of(query)).as_deref(), expected, "{query}");
   }

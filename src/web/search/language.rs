@@ -13,6 +13,9 @@ use serde::Deserialize;
 
 // The model's probability under which its label is a guess.
 const SURE: f32 = 0.6;
+// The same for Latin letters alone, `floor + share / letters`: names and codes score high on few letters.
+const LATIN_FLOOR: f32 = 0.4;
+const LATIN_SHARE: f32 = 5.5;
 
 static MODEL: LazyLock<FastText> = LazyLock::new(|| {
   FastText::load(&mut &include_bytes!("lid.176.ftz")[..]).expect("the built-in language model reads")
@@ -46,7 +49,8 @@ impl Language {
 
   /// The language `query` is written in, or none where that is not clear. Letters of another script than Latin
   /// decide alone, since names and code in Latin letters stand in queries of every language; where the model is
-  /// unsure of them, their script names the language.
+  /// unsure of them, their script names the language. Latin letters alone need a surer answer the fewer they
+  /// are, so that a name or a code names no language.
   pub fn of(query: &str) -> Option<Self> {
     let scripts = CodePointMapData::<Script>::new();
     // In the order first seen, so a tie goes to the script the query opens with.
@@ -72,13 +76,15 @@ impl Language {
         }
       })
       .collect();
-    let read = if counts.is_empty() {
-      query.replace(['\n', '\r'], " ")
+    let (read, bound) = if counts.is_empty() {
+      let letters = query.chars().filter(|c| c.is_alphabetic()).count();
+
+      (query.replace(['\n', '\r'], " "), LATIN_FLOOR + LATIN_SHARE / letters as f32)
     } else {
-      others.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+      (others.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase(), SURE)
     };
     let sure = MODEL
-      .predict(&read, 1, SURE)
+      .predict(&read, 1, bound)
       .first()
       .and_then(|found| Self::named(found.label.strip_prefix("__label__")?));
 
