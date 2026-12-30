@@ -13,6 +13,7 @@ use bmo_explorer::web::clock::Clock;
 use bmo_explorer::web::pacing::{Pacing, Recipe, Route as RecipeRoute};
 use bmo_explorer::web::search::engine::*;
 use bmo_explorer::web::search::engines::*;
+use bmo_explorer::web::search::language::Language;
 use bmo_explorer::web::search::*;
 
 fn engines_fixture(name: &str) -> String {
@@ -523,6 +524,46 @@ async fn an_off_query_engines_results_are_kept_out_and_named() {
   );
 }
 
+#[tokio::test]
+async fn every_engine_of_a_search_is_told_the_querys_language_and_region() {
+  let clock = StandingClock::at(10_000);
+  // What each engine was sent for one search, on a web and a store of its own.
+  let sent = async |query: &str| {
+    let web = Web::default();
+
+    for category in ["general", "news", "images"] {
+      ask(query, category, &web, &MemoryPacing::default(), &clock, None).await;
+    }
+
+    web.asked()
+  };
+  let told = |asked: &[super::testing::Asked], host: &str, name: &str| {
+    let one = asked.iter().find(|one| one.host == host).unwrap();
+
+    url::form_urlencoded::parse(one.query.as_bytes())
+      .find(|(key, _)| key == name)
+      .map(|(_, value)| value.into_owned())
+  };
+
+  for (query, header, market, language) in [
+    ("베란다 텃밭 상추", "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7", Some("ko-KR"), Some("ko")),
+    (
+      "Fahrradreparatur selber machen Anleitung",
+      "de-DE,de;q=0.9,en-US;q=0.8,en;q=0.7",
+      Some("de-DE"),
+      Some("de"),
+    ),
+    ("NVIDIA RTX 5090", "en-US,en;q=0.9", None, None),
+  ] {
+    let asked = sent(query).await;
+
+    assert!(asked.iter().all(|one| one.accept_language == header), "{query}: {asked:?}");
+    assert_eq!(told(&asked, "www.bing.com", "mkt").as_deref(), market, "{query}");
+    assert_eq!(told(&asked, "yandex.com", "lang").as_deref(), language, "{query}");
+    assert_eq!(told(&asked, "commons.wikimedia.org", "uselang").as_deref(), language, "{query}");
+  }
+}
+
 // Carried from packages/web/web.test.ts: asks the Korean-native engines first only for a Korean query
 #[test]
 fn the_korean_native_engines_are_asked_first_only_for_a_korean_query() {
@@ -805,10 +846,12 @@ fn an_answer_not_of_the_engines_shape_gives_no_hits() {
 // Carried from packages/web/search-engines.test.ts: each engine asks a public address that carries the query
 #[test]
 fn each_engine_asks_a_public_address_that_carries_the_query() {
+  let korean = Language::named("ko").unwrap();
+
   for engine in ENGINES {
     let asked = url::Url::parse(&engine.request(&EngineQuery {
       query: "클린 코드",
-      language: Some("ko-KR"),
+      language: Some(&korean),
       count: 10,
     }))
     .unwrap();

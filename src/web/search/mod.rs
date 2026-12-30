@@ -6,6 +6,7 @@
 mod answer;
 pub mod engine;
 pub mod engines;
+pub mod language;
 pub mod roster;
 
 use std::collections::HashSet;
@@ -24,6 +25,7 @@ use crate::web::pacing::{EngineHealth, EngineState, Pacing, store_failure};
 use engine::{
   Asked, Engine, EngineQuery, EngineRoads, Found, Outcome, Render, ask_engine, engine_key, rest_ms,
 };
+use language::Language;
 
 pub use answer::{
   DEFAULT_SEARCH_COUNT, Hit, ImageResults, Licence, MAX_SEARCH_COUNT, Picture, SearchResults,
@@ -166,18 +168,6 @@ fn off_topic_terms(query: &str, haystacks: &[String]) -> Option<String> {
       terms.len()
     )
   })
-}
-
-// The language a query is asked in: the one the search names, Korean where it names none and the query is
-// written in Hangul, and none — any language — otherwise.
-fn search_language(query: &str, asked: Option<&str>) -> Option<String> {
-  match asked {
-    Some(asked) if !asked.trim().is_empty() => Some(asked.to_owned()),
-    _ if query.chars().any(|c| matches!(c, '가'..='힣' | 'ㄱ'..='ㅎ' | 'ㅏ'..='ㅣ')) => {
-      Some("ko-KR".into())
-    }
-    _ => None,
-  }
 }
 
 /// Korean-native engines come first for a Korean query and last for any other, so the engine best placed to
@@ -587,13 +577,16 @@ async fn ask_all(
   roads: &SearchRoads<'_>,
   asked: Asked,
 ) -> WebResult<AskAll> {
-  let language = search_language(search.query, search.language);
-  let engines =
-    asking_order(&roster, |one| engine::declared(one.name()).korean_native, language.as_deref());
+  let language = Language::of_search(search.query, search.language);
+  let engines = asking_order(
+    &roster,
+    |one| engine::declared(one.name()).korean_native,
+    language.as_ref().map(Language::language),
+  );
   let asking = Asking {
     query: EngineQuery {
       query: search.query,
-      language: language.as_deref(),
+      language: language.as_ref(),
       count: MAX_SEARCH_COUNT,
     },
     roads: EngineRoads {

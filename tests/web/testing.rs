@@ -72,6 +72,8 @@ pub fn answer(status: u16, headers: &[(&'static str, &str)], body: &[u8]) -> Ans
 pub struct Asked {
   pub host: String,
   pub path: String,
+  pub query: String,
+  pub accept_language: String,
   pub user_agent: String,
   pub cookie: Option<String>,
   /// When it was sent, on the runtime's clock.
@@ -124,6 +126,8 @@ impl Transport for Web {
     let asked = Asked {
       host: outgoing.url.host_str().unwrap_or("").to_owned(),
       path: outgoing.url.path().to_owned(),
+      query: outgoing.url.query().unwrap_or("").to_owned(),
+      accept_language: header(&outgoing.headers, "accept-language").unwrap_or_default(),
       user_agent: header(&outgoing.headers, "user-agent").unwrap_or_default(),
       cookie: header(&outgoing.headers, "cookie"),
       at: tokio::time::Instant::now(),

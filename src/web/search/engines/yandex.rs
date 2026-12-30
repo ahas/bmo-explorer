@@ -3,6 +3,7 @@ use crate::web::search::engine::{
   Cause, Diagnosis, Engine, EngineAnswer, EngineHit, EngineQuery, attribute_of, collect_items, hits_of,
   text_of,
 };
+use crate::web::search::language::Language;
 
 /// Yandex's site-search page. Its ordinary search page sends this machine to a CAPTCHA; the site-search page
 /// answers the whole web with plain markup.
@@ -32,11 +33,7 @@ impl Engine for Yandex {
   }
 
   fn request(&self, query: &EngineQuery<'_>) -> String {
-    let language = query
-      .language
-      .and_then(|language| language.split('-').next())
-      .unwrap_or("")
-      .to_lowercase();
+    let language = query.language.map_or("", Language::language);
     let mut pairs = vec![
       ("tmpl_version", "releases"),
       ("text", query.query),
@@ -45,9 +42,9 @@ impl Engine for Yandex {
       ("searchid", "3131712"),
     ];
 
-    if language.len() == 2 && language.chars().all(|c| c.is_ascii_lowercase()) {
-      pairs.push(("lang", language.as_str()));
-      return with_query(YANDEX_SITE, &pairs);
+    // Yandex takes a two-letter code.
+    if language.len() == 2 {
+      pairs.push(("lang", language));
     }
 
     with_query(YANDEX_SITE, &pairs)

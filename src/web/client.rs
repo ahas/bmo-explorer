@@ -107,6 +107,7 @@ pub struct Direct<'a> {
   pub transport: &'a dyn Transport,
   pub interval_ms: u64,
   pub presentation: Presentation,
+  pub accept_language: &'a str,
   pub byte_cap: usize,
 }
 
@@ -124,6 +125,7 @@ impl<'a> Direct<'a> {
       transport,
       interval_ms: DIRECT_HOST_INTERVAL_MS,
       presentation: Presentation::Browser(identity::DEFAULT),
+      accept_language: identity::PAGE_ACCEPT_LANGUAGE,
       byte_cap: DIRECT_BYTE_CAP,
     }
   }
@@ -226,6 +228,10 @@ impl Direct<'_> {
         if let Ok(value) = HeaderValue::from_str(&value) {
           headers.insert(name, value);
         }
+      }
+
+      if let Ok(value) = HeaderValue::from_str(self.accept_language) {
+        headers.insert("accept-language", value);
       }
 
       if let Some(previous) = &previous {

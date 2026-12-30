@@ -23,6 +23,7 @@ use crate::web::identity::{self, Presentation};
 use crate::web::jar::Jar;
 use crate::web::pacing::{Pacing, Recipe, Route, store_failure, wait_for_host};
 use crate::web::search::Licence;
+use crate::web::search::language::{Language, accept_language};
 use crate::web::text::squeeze;
 
 /// One result as an engine lists it.
@@ -65,8 +66,8 @@ pub enum Found {
 
 pub struct EngineQuery<'a> {
   pub query: &'a str,
-  /// `ko-KR`, `en` and the like: what the query is written in; none where that is not known, which asks in any.
-  pub language: Option<&'a str>,
+  /// What the search is asked in; none where that is not known, which asks in any.
+  pub language: Option<&'a Language>,
   pub count: usize,
 }
 
@@ -476,6 +477,7 @@ pub async fn ask_engine(
     .await
     .hold(&store.cookies(engine.name(), clock.now()).await.map_err(store_failure)?, clock.now());
 
+  let accept = accept_language(query.language);
   let started = clock.now();
   let elapsed = || clock.now().saturating_sub(started);
   let attempt = async |held: &Recipe| -> WebResult<EngineAnswer> {
@@ -518,6 +520,7 @@ pub async fn ask_engine(
     let mut direct = Direct::new(store, &jar, roads.check, roads.transport);
 
     direct.presentation = Presentation::Browser(held.identity);
+    direct.accept_language = &accept;
     direct.byte_cap = ENGINE_BYTE_CAP;
 
     if held.warm_up

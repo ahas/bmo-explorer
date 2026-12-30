@@ -4,6 +4,7 @@ use crate::web::search::engine::{
   Engine, EngineHit, EngineImage, EngineQuery, ReadImages, kept_hits, kept_images, pixels, string,
   string_where, text, text_where,
 };
+use crate::web::search::language::Language;
 
 /// Wikimedia Commons through the MediaWiki query API, searching file pages for pictures and drawings.
 pub struct WikimediaCommons;
@@ -135,11 +136,7 @@ impl Engine for WikimediaCommons {
     let mut pairs = vec![("format", "json")];
 
     // A query in no known language is answered in the API's own default language.
-    if let Some(language) = query
-      .language
-      .and_then(|language| language.split('-').next())
-      .filter(|language| !language.is_empty())
-    {
+    if let Some(language) = query.language.map(Language::language) {
       pairs.push(("uselang", language));
     }
     pairs.extend([

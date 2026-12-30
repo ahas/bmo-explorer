@@ -142,7 +142,7 @@ impl WebRun {
 
   /// The search engines, for a site that refuses this machine's readers outright.
   pub async fn engine(&self, query: &str, count: usize) -> WebResult<SearchResults> {
-    self.search(query, Some(count), Some("ko"), None).await
+    self.search(query, Some(count), None, None).await
   }
 
   /// One page read and sliced the way `web_fetch` reads it, and answered as `web_fetch` answers.

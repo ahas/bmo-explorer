@@ -1,5 +1,6 @@
 use super::with_query;
 use crate::web::search::engine::{Engine, EngineHit, EngineQuery, kept_hits};
+use crate::web::search::language::Language;
 use crate::web::text::squeeze;
 use url::Url;
 
@@ -83,10 +84,11 @@ impl Engine for BingNews {
   }
 
   fn request(&self, query: &EngineQuery<'_>) -> String {
+    let market = query.language.filter(|language| language.region().is_some()).map(Language::tag);
     let mut pairs = vec![("q", query.query), ("format", "rss")];
 
-    if query.language.is_some_and(|language| language.to_lowercase().starts_with("ko")) {
-      pairs.push(("setlang", "ko"));
+    if let Some(market) = &market {
+      pairs.push(("mkt", market));
     }
 
     with_query(BING_FEED, &pairs)

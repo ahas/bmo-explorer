@@ -255,4 +255,5 @@ rm -f "${BMO_DATA_DIR:-$HOME/.local/share/bmo/data}/env/harness-servers/explorer
 
 # the release a person's machine runs, packed as an artifact (bmo-testbed's docs/artifacts.md)
 [artifact]
-keep = ["plugin"]
+# The language model built into the program is not under the repository's licence, and its notice goes with it.
+keep = ["plugin", "src/web/search/lid.176.NOTICE.md"]

@@ -82,6 +82,9 @@ impl FetchSite {
   }
 }
 
+/// `Accept-Language` of a page read.
+pub const PAGE_ACCEPT_LANGUAGE: &str = "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7";
+
 /// The headers a top-level navigation of this browser sends, by their lower-case names.
 pub fn navigation_headers(site: FetchSite, identity: Identity) -> Vec<(&'static str, String)> {
   vec![
@@ -90,7 +93,7 @@ pub fn navigation_headers(site: FetchSite, identity: Identity) -> Vec<(&'static 
       "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7".into(),
     ),
     ("accept-encoding", "gzip, deflate, br, zstd".into()),
-    ("accept-language", "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7".into()),
+    ("accept-language", PAGE_ACCEPT_LANGUAGE.into()),
     ("cache-control", "max-age=0".into()),
     ("priority", "u=0, i".into()),
     (
@@ -129,7 +132,7 @@ impl Presentation {
       Self::Previewer => vec![
         ("accept", "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5".into()),
         ("accept-encoding", "gzip, deflate, br, zstd".into()),
-        ("accept-language", "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7".into()),
+        ("accept-language", PAGE_ACCEPT_LANGUAGE.into()),
         ("user-agent", PREVIEWER_AGENT.into()),
       ],
     }

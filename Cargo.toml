@@ -23,6 +23,11 @@ axum = { version = "0.8.9", features = ["macros", "multipart", "ws"] }
 base64 = "0.22.1"
 bmo-app-call = { path = "../../base/app-sdk/crates/call" }
 bmo-app-openapi = { path = "../../base/app-sdk/crates/openapi" }
+# A query's language: the model that reads it, and the Unicode data its tags and scripts are read by. ICU4X
+# holds to the set's shared line.
+fasttext = "0.8.1"
+icu_locale = "~2.3"
+icu_properties = "~2.3"
 # No SVG drawing: an SVG is not read here.
 bmo-app-picture = { path = "../../base/app-sdk/crates/picture", default-features = false }
 bytes = "1.10.1"
@@ -52,6 +57,7 @@ schemars = "1.0.4"
 scraper = "0.25.0"
 serde = { version = "1.0.219", features = ["derive"] }
 serde_json = { version = "1.0.140", features = ["raw_value"] }
+sha2 = "0.10.9"
 sqlx = { version = "0.8.6", default-features = false, features = ["sqlite", "runtime-tokio"] }
 tempfile = "3.20.0"
 tokio = { version = "1.53.3", features = ["fs", "io-std", "io-util", "macros", "net", "process", "rt", "rt-multi-thread", "signal", "sync", "test-util", "time"] }
@@ -86,6 +92,7 @@ cookie.workspace = true
 # A page's markup read as a tree, for what it is and the text a reader sees of it.
 ego-tree.workspace = true
 encoding_rs.workspace = true
+fasttext.workspace = true
 futures-util.workspace = true
 hickory-proto.workspace = true
 http.workspace = true
@@ -94,6 +101,8 @@ httpdate.workspace = true
 # The proxy every Chrome the web layer starts sends everything through is an HTTP/1 server that takes CONNECT.
 hyper.workspace = true
 hyper-util.workspace = true
+icu_locale.workspace = true
+icu_properties.workspace = true
 # A raster picture read and redrawn as JPEG to be looked at.
 image.workspace = true
 libc.workspace = true
@@ -123,6 +132,8 @@ url.workspace = true
 
 [dev-dependencies]
 axum.workspace = true
+# The built-in language model's checksum.
+sha2.workspace = true
 # A test's own folder and files, gone with it.
 tempfile.workspace = true
 

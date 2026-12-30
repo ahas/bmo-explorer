@@ -19,6 +19,7 @@ mod client;
 mod error;
 mod identity;
 mod jar;
+mod language;
 mod pacing;
 mod pdf;
 mod picture;
