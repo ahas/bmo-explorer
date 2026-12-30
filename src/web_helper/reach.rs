@@ -27,7 +27,8 @@ impl WebRun {
   /// One request of a road, sent under the reading's checks (docs/web-access.md, 「Address checks」 and
   /// 「Pacing」): each hop's address checked and the connection made to the address that passed, each hop paced
   /// per host, and the redirects followed one hop at a time, so a road reaches no place the reading refuses.
-  /// The request keeps the road's own shape: the browser's name and language, and the tool's own headers.
+  /// The request keeps the road's own shape: the browser's name, the page language, and the
+  /// tool's own headers.
   async fn send_checked(
     &self,
     method: Method,
@@ -40,6 +41,7 @@ impl WebRun {
     let mut current = web_url(url)?;
     let mut method = method;
     let mut body = body;
+    let accept = self.session.page_language().accept_language()?;
 
     for _ in 0..=MAX_REDIRECTS {
       let target = check.resolve(&current).await?;
@@ -56,7 +58,7 @@ impl WebRun {
         .map_err(plain_failure)?
         .request(method.clone(), current.clone())
         .header("user-agent", crate::web::identity::DEFAULT.user_agent)
-        .header("accept-language", "ko-KR,ko;q=0.9");
+        .header("accept-language", &accept);
 
       for (name, value) in headers {
         asked = asked.header(name.as_str(), value.as_str());

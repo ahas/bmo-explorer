@@ -19,6 +19,7 @@ use crate::web::address::Check;
 use crate::web::client::{decode, network};
 use crate::web::jar::StoredCookie;
 use crate::web::pacing::{Boxed, EngineHealth, Pacing, Recipe, StorePacing};
+use crate::web::page_language::PageLanguage;
 use crate::web::picture::{fetch_raster, raster};
 use crate::web::search::SearchRoads;
 use crate::web::search::settings::EngineSettings;
@@ -104,6 +105,14 @@ fn store_of(session: &Session) -> Result<StorePacing, Answer> {
     .map_err(|why| Answer::refusal(format!("ERROR: {why}")))
 }
 
+// The page language under the session's data root.
+fn page_language(session: &Session) -> Result<PageLanguage, Answer> {
+  session
+    .data_root()
+    .map(|root| PageLanguage::under(&root))
+    .map_err(|why| Answer::refusal(format!("ERROR: {why}")))
+}
+
 fn paced(session: &Session, pacing: &str) -> Result<Paced, Answer> {
   store_of(session).map(|store| Paced::new(pacing, store))
 }
@@ -171,7 +180,12 @@ impl Tool for FetchRaster {
       Ok(pacing) => pacing,
       Err(refused) => return refused,
     };
-    let image = match fetch_raster(&input.address, &pacing, &Check::default(), &*network()).await {
+    let language = match page_language(session) {
+      Ok(language) => language,
+      Err(refused) => return refused,
+    };
+    let image = match fetch_raster(&input.address, &pacing, &Check::default(), &*network(), &language).await
+    {
       Ok(image) => image,
       Err(why) => return Answer::refusal(format!("ERROR: {}", why.message)),
     };
@@ -229,7 +243,11 @@ impl Tool for FetchPage {
       Ok(pacing) => pacing,
       Err(refused) => return refused,
     };
-    let read = match page_head(&input.address, &pacing, &Check::default(), &*network()).await {
+    let language = match page_language(session) {
+      Ok(language) => language,
+      Err(refused) => return refused,
+    };
+    let read = match page_head(&input.address, &pacing, &Check::default(), &*network(), &language).await {
       Ok(read) => read,
       Err(why) => return Answer::refusal(format!("ERROR: {}", why.message)),
     };
@@ -265,8 +283,12 @@ impl Tool for PreviewLink {
       Ok(pacing) => pacing,
       Err(refused) => return refused,
     };
+    let language = match page_language(session) {
+      Ok(language) => language,
+      Err(refused) => return refused,
+    };
 
-    match link_preview(&input.address, &pacing, &Check::default(), &*network()).await {
+    match link_preview(&input.address, &pacing, &Check::default(), &*network(), &language).await {
       Ok(preview) => structured(&preview),
       Err(why) => Answer::refusal(format!("ERROR: {}", why.error)),
     }

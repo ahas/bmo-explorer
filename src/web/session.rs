@@ -16,6 +16,7 @@ use crate::web::clock::Clock;
 use crate::web::error::{Failure, WebError, WebResult};
 use crate::web::jar::Jar;
 use crate::web::pacing::{Pacing, wait_for_host};
+use crate::web::page_language::PageLanguage;
 use crate::web::pdf::{is_pdf, pdf_text};
 use crate::web::search::settings::EngineSettings;
 use crate::web::slice::{DEFAULT_FETCH_CHARS, FetchSlice, slice_content};
@@ -141,6 +142,8 @@ pub struct SessionParts {
   /// The operator's word on the search engines, under the same data root; nothing laid over the roster where a
   /// test names no file.
   pub engine_settings: EngineSettings,
+  /// The language pages are asked for in, under the same data root; none where a test names no file.
+  pub page_language: PageLanguage,
   /// The pacing between two requests to one host.
   pub host_interval_ms: u64,
   /// How the browser a session falls back to is made, under the session's guard; the machine's browser where
@@ -206,6 +209,10 @@ impl WebSession {
     &self.parts.engine_settings
   }
 
+  pub fn page_language(&self) -> &PageLanguage {
+    &self.parts.page_language
+  }
+
   pub fn transport(&self) -> &Arc<dyn Transport> {
     &self.parts.transport
   }
@@ -249,8 +256,14 @@ impl WebSession {
     wait_for_page(&*self.parts.store, &*self.parts.check.clock, self.parts.host_interval_ms, url).await
   }
 
-  fn direct(&self) -> Direct<'_> {
-    let mut direct = Direct::new(&*self.parts.store, &self.jar, &self.parts.check, &*self.parts.transport);
+  fn direct<'a>(&'a self, accept_language: &'a str) -> Direct<'a> {
+    let mut direct = Direct::new(
+      &*self.parts.store,
+      &self.jar,
+      &self.parts.check,
+      &*self.parts.transport,
+      accept_language,
+    );
 
     direct.interval_ms = self.parts.host_interval_ms;
     direct
@@ -275,7 +288,8 @@ impl WebSession {
       return Box::pin(self.rendered(&target, options, None)).await.map(|(read, _)| read);
     }
 
-    let fetched = self.direct().bytes(&target).await?;
+    let accept = self.parts.page_language.accept_language()?;
+    let fetched = self.direct(&accept).bytes(&target).await?;
 
     // A PDF is answered with its text, never with its bytes decoded as if they were text.
     if (200..300).contains(&fetched.status)

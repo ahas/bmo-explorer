@@ -14,6 +14,7 @@ use crate::web::address::Check;
 use crate::web::browser::road::{PLACE_VARIABLE, Roads};
 use crate::web::clock::{Clock, SystemClock};
 use crate::web::pacing::StorePacing;
+use crate::web::page_language::PageLanguage;
 use crate::web::search::settings::EngineSettings;
 use crate::web::session::{CaptchaRead, FetchPage, SessionParts, WebSession};
 use crate::web::slice::FetchSlice;
@@ -169,6 +170,7 @@ impl WebRun {
         },
         roads: Roads::under(&data_root, session.variable(PLACE_VARIABLE)),
         engine_settings: EngineSettings::under(&data_root),
+        page_language: PageLanguage::under(&data_root),
         host_interval_ms: research.host_interval_ms.unwrap_or(crate::web::client::DIRECT_HOST_INTERVAL_MS),
         browsers: None,
         vision: crate::web::vision::Gateway::open(&data_root)

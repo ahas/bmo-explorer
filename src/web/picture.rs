@@ -9,6 +9,7 @@ use crate::web::client::{Direct, Transport};
 use crate::web::error::{Failure, WebError, WebResult};
 use crate::web::jar::Jar;
 use crate::web::pacing::Pacing;
+use crate::web::page_language::PageLanguage;
 
 /// The most bytes a picture is read to.
 pub const IMAGE_BYTE_CAP: usize = 5 * 1024 * 1024;
@@ -35,9 +36,11 @@ pub async fn fetch_raster(
   store: &dyn Pacing,
   check: &Check,
   transport: &dyn Transport,
+  page_language: &PageLanguage,
 ) -> WebResult<RasterImage> {
   let jar = tokio::sync::Mutex::new(Jar::default());
-  let mut direct = Direct::new(store, &jar, check, transport);
+  let accept = page_language.accept_language()?;
+  let mut direct = Direct::new(store, &jar, check, transport, &accept);
 
   direct.interval_ms = PICTURE_HOST_INTERVAL_MS;
   direct.byte_cap = IMAGE_BYTE_CAP;

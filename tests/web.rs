@@ -21,6 +21,7 @@ mod identity;
 mod jar;
 mod language;
 mod pacing;
+mod page_language;
 mod pdf;
 mod picture;
 mod picture_raster;

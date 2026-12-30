@@ -10,6 +10,7 @@ use bmo_explorer::client::{Explorer, ImageSearchInput, RasterInput, WebSearchInp
 use bmo_explorer::web::browser::road::Roads;
 use bmo_explorer::web::browser::{BrowserDocument, BrowserFetcher};
 use bmo_explorer::web::identity::PREVIEWER_AGENT;
+use bmo_explorer::web::page_language::PageLanguage;
 use bmo_explorer::web::search::settings::EngineSettings;
 use bmo_explorer::web::session::{SessionParts, WebSession};
 
@@ -35,6 +36,14 @@ fn client(web: Web) -> (Explorer, Arc<Web>, Arc<FakeBrowser>) {
 
 // A client whose stand-in browser draws `document` at every address.
 fn client_drawing(web: Web, document: BrowserDocument) -> (Explorer, Arc<Web>, Arc<FakeBrowser>) {
+  client_reading(web, document, PageLanguage::default())
+}
+
+fn client_reading(
+  web: Web,
+  document: BrowserDocument,
+  page_language: PageLanguage,
+) -> (Explorer, Arc<Web>, Arc<FakeBrowser>) {
   let web = Arc::new(web);
   let browser = FakeBrowser::new(document);
   let made: Arc<dyn BrowserFetcher> = browser.clone();
@@ -44,6 +53,7 @@ fn client_drawing(web: Web, document: BrowserDocument) -> (Explorer, Arc<Web>, A
     check: check(StandingClock::at(1_000_000)),
     roads: Roads::default(),
     engine_settings: EngineSettings::default(),
+    page_language,
     host_interval_ms: 0,
     browsers: Some(Arc::new(move |_| made.clone())),
     vision: None,
@@ -279,4 +289,40 @@ async fn an_image_search_asks_only_image_engines_and_answers_their_fields() {
     (general.code.as_str(), unknown.code.as_str(), empty.code.as_str()),
     ("bad-request", "bad-request", "bad-request")
   );
+}
+
+// What a page read, a preview and a picture read ask for under the installation file `installed`.
+async fn asked_under(installed: &str) -> Vec<String> {
+  let folder = tempfile::tempdir().unwrap();
+  let receiver = folder.path().join("receiver.toml");
+
+  std::fs::write(&receiver, installed).unwrap();
+
+  let picture = png(2, 2);
+  let web = Web::default()
+    .route("site.test", |_| html(ARTICLE))
+    .route("pictures.test", move |_| answer(200, &[("content-type", "image/png")], &picture));
+  let language = PageLanguage::at(folder.path().join("pages.toml"), receiver);
+  let (client, web, _) = client_reading(web, rendered(), language);
+  let raster = RasterInput {
+    url: "https://pictures.test/a.png".into(),
+    width: None,
+  };
+
+  client.web_fetch("https://site.test/article").await.unwrap();
+  client.link_preview("https://site.test/article").await.unwrap();
+  client.fetch_raster(&raster).await.unwrap();
+
+  web.asked().into_iter().map(|asked| asked.accept_language).collect()
+}
+
+#[tokio::test]
+async fn every_direct_read_asks_in_the_page_language_and_a_broken_installation_file_fails_none() {
+  let german = "de-DE,de;q=0.9,en-US;q=0.8,en;q=0.7";
+
+  assert_eq!(asked_under("language = \"de\"\n").await, [german; 3]);
+
+  for installed in ["token = \"secret\"\nlanguage = \n", "language = \"not a tag\"\n", "language = 1\n"] {
+    assert_eq!(asked_under(installed).await, ["mul"; 3], "{installed}");
+  }
 }

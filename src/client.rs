@@ -19,6 +19,7 @@ use crate::web::client::{DIRECT_HOST_INTERVAL_MS, Direct, DirectBytes, Transport
 use crate::web::identity::Presentation;
 use crate::web::jar::Jar;
 use crate::web::pacing::{Pacing, StorePacing};
+use crate::web::page_language::PageLanguage;
 use crate::web::picture::{fetch_raster, raster};
 use crate::web::search::engine::declared;
 use crate::web::search::roster::ROSTER;
@@ -325,6 +326,7 @@ impl Explorer {
       check: Check::default(),
       roads: Roads::under(data_root, std::env::var_os(PLACE_VARIABLE)),
       engine_settings: EngineSettings::under(data_root),
+      page_language: PageLanguage::under(data_root),
       host_interval_ms: DIRECT_HOST_INTERVAL_MS,
       browsers: None,
       vision: crate::web::vision::Gateway::open(data_root)
@@ -431,7 +433,14 @@ impl Explorer {
 
   /// A link's preview as the page's head declares it.
   pub async fn link_preview(&self, url: &str) -> Result<LinkPreview, ClientError> {
-    link_preview(url, &**self.session.store(), self.session.check(), &**self.session.transport()).await
+    link_preview(
+      url,
+      &**self.session.store(),
+      self.session.check(),
+      &**self.session.transport(),
+      self.session.page_language(),
+    )
+    .await
   }
 
   /// A page's markup as it was served, whatever its status.
@@ -462,9 +471,14 @@ impl Explorer {
       return Err(ClientError::bad_request("The width is 0; it is at least 1."));
     }
 
-    let picture =
-      fetch_raster(&asked.url, &**self.session.store(), self.session.check(), &**self.session.transport())
-        .await?;
+    let picture = fetch_raster(
+      &asked.url,
+      &**self.session.store(),
+      self.session.check(),
+      &**self.session.transport(),
+      self.session.page_language(),
+    )
+    .await?;
     let (bytes, kind) = match asked.width {
       Some(width) => {
         let fitted = raster::fitted_to_width(&picture.bytes, width, NARROWED_QUALITY).map_err(|why| {
@@ -497,7 +511,16 @@ impl Explorer {
   }
 
   async fn head(&self, url: &str) -> Result<DirectBytes, ClientError> {
-    Ok(page_head(url, &**self.session.store(), self.session.check(), &**self.session.transport()).await?)
+    let head = page_head(
+      url,
+      &**self.session.store(),
+      self.session.check(),
+      &**self.session.transport(),
+      self.session.page_language(),
+    )
+    .await?;
+
+    Ok(head)
   }
 }
 
@@ -508,9 +531,11 @@ pub async fn page_head(
   store: &dyn Pacing,
   check: &Check,
   transport: &dyn Transport,
+  page_language: &PageLanguage,
 ) -> Result<DirectBytes, WebError> {
   let jar = tokio::sync::Mutex::new(Jar::default());
-  let mut direct = Direct::new(store, &jar, check, transport);
+  let accept = page_language.accept_language()?;
+  let mut direct = Direct::new(store, &jar, check, transport, &accept);
 
   direct.interval_ms = PAGE_HEAD_HOST_INTERVAL_MS;
   direct.byte_cap = PAGE_HEAD_BYTES;
@@ -524,9 +549,11 @@ pub async fn link_preview(
   store: &dyn Pacing,
   check: &Check,
   transport: &dyn Transport,
+  page_language: &PageLanguage,
 ) -> Result<LinkPreview, ClientError> {
   let jar = tokio::sync::Mutex::new(Jar::default());
-  let mut direct = Direct::new(store, &jar, check, transport);
+  let accept = page_language.accept_language()?;
+  let mut direct = Direct::new(store, &jar, check, transport, &accept);
 
   direct.interval_ms = PAGE_HEAD_HOST_INTERVAL_MS;
   direct.byte_cap = PAGE_HEAD_BYTES;

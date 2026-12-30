@@ -117,6 +117,7 @@ impl<'a> Direct<'a> {
     jar: &'a tokio::sync::Mutex<Jar>,
     check: &'a Check,
     transport: &'a dyn Transport,
+    accept_language: &'a str,
   ) -> Self {
     Self {
       store,
@@ -125,7 +126,7 @@ impl<'a> Direct<'a> {
       transport,
       interval_ms: DIRECT_HOST_INTERVAL_MS,
       presentation: Presentation::Browser(identity::DEFAULT),
-      accept_language: identity::PAGE_ACCEPT_LANGUAGE,
+      accept_language,
       byte_cap: DIRECT_BYTE_CAP,
     }
   }

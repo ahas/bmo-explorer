@@ -84,7 +84,7 @@ async fn follows_redirects_itself_and_keeps_cookies_and_the_referer_s_path_to_th
   let check = check(vec![("shop.example", public), ("other.example", "93.184.216.35".parse().unwrap())]);
   let store = MemoryPacing::default();
   let jar = tokio::sync::Mutex::new(Jar::default());
-  let direct = Direct::new(&store, &jar, &check, &transport);
+  let direct = Direct::new(&store, &jar, &check, &transport, "mul");
   let read = direct.bytes("https://shop.example/start").await.unwrap();
   let asked = transport.asked.lock().unwrap();
 
@@ -111,7 +111,7 @@ async fn a_redirect_to_a_private_address_is_refused_without_connecting() {
   let check = check(vec![("shop.example", "93.184.216.34".parse().unwrap())]);
   let store = MemoryPacing::default();
   let jar = tokio::sync::Mutex::new(Jar::default());
-  let failed = Direct::new(&store, &jar, &check, &transport)
+  let failed = Direct::new(&store, &jar, &check, &transport, "mul")
     .bytes("https://shop.example/")
     .await
     .unwrap_err();
@@ -129,7 +129,7 @@ async fn the_body_stops_at_the_cap_and_says_it_was_cut() {
   let check = check(vec![("shop.example", "93.184.216.34".parse().unwrap())]);
   let store = MemoryPacing::default();
   let jar = tokio::sync::Mutex::new(Jar::default());
-  let mut direct = Direct::new(&store, &jar, &check, &transport);
+  let mut direct = Direct::new(&store, &jar, &check, &transport, "mul");
 
   direct.byte_cap = 10;
 

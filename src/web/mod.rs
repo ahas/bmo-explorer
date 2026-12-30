@@ -15,6 +15,7 @@ pub mod error;
 pub mod identity;
 pub mod jar;
 pub mod pacing;
+pub mod page_language;
 pub mod pdf;
 pub mod picture;
 pub mod search;

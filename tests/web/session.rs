@@ -9,6 +9,7 @@ use bmo_explorer::web::browser::{Arrived, ChallengeMark, Link};
 use bmo_explorer::web::browser::{BrowserDocument, BrowserFetcher, FetchOptions};
 use bmo_explorer::web::clock::Clock;
 use bmo_explorer::web::error::Failure;
+use bmo_explorer::web::page_language::PageLanguage;
 use bmo_explorer::web::search::settings::EngineSettings;
 use bmo_explorer::web::session::*;
 
@@ -39,6 +40,7 @@ fn session(web: Arc<Web>, browser: Arc<FakeBrowser>, clock: Arc<StandingClock>) 
     check: check(clock),
     roads: Roads::default(),
     engine_settings: EngineSettings::default(),
+    page_language: PageLanguage::default(),
     host_interval_ms: 0,
     browsers: Some(Arc::new(move |_| made.clone())),
     vision: None,
@@ -403,6 +405,7 @@ async fn a_page_asked_for_fresh_is_rendered_in_a_browser_of_its_own_and_ended() 
     check: check(StandingClock::at(1_000_000)),
     roads: Roads::default(),
     engine_settings: EngineSettings::default(),
+    page_language: PageLanguage::default(),
     host_interval_ms: 0,
     browsers: Some(Arc::new(move |_| {
       let browser = FakeBrowser::new(rendered());

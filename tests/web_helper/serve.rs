@@ -8,6 +8,7 @@ use bmo_explorer::tool::Answer;
 use bmo_explorer::tool::protocol::ask_line;
 use bmo_explorer::web::address::{Check, Lookup};
 use bmo_explorer::web::browser::road::Roads;
+use bmo_explorer::web::page_language::PageLanguage;
 use bmo_explorer::web::search::settings::EngineSettings;
 use bmo_explorer::web::session::{SessionParts, WebSession};
 use bmo_explorer::web::{Failure, WebError, WebResult};
@@ -35,6 +36,7 @@ fn run_checked(research: Research, check: Check) -> Arc<WebRun> {
       check,
       roads: Roads::default(),
       engine_settings: EngineSettings::default(),
+      page_language: PageLanguage::default(),
       host_interval_ms: 0,
       browsers: None,
       vision: None,
@@ -261,6 +263,7 @@ fn run_browsers(research: Research, browser: Arc<crate::web::testing::FakeBrowse
       check: crate::web::testing::check(StandingClock::at(1_000_000)),
       roads: Roads::default(),
       engine_settings: EngineSettings::default(),
+      page_language: PageLanguage::default(),
       host_interval_ms: 0,
       browsers: Some(Arc::new(move |_| made.clone())),
       vision: None,

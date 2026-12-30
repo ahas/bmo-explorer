@@ -147,9 +147,14 @@ async fn captcha(run: &WebRun, url: &str, offset: Option<usize>, max_chars: Opti
 
 async fn picture(run: &WebRun, address: &str) -> Answer {
   let viewed = async {
-    let image =
-      fetch_raster(address, &**run.session.store(), run.session.check(), &**run.session.transport())
-        .await?;
+    let image = fetch_raster(
+      address,
+      &**run.session.store(),
+      run.session.check(),
+      &**run.session.transport(),
+      run.session.page_language(),
+    )
+    .await?;
 
     view(&image)
   };

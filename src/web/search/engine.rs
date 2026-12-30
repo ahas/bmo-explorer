@@ -517,10 +517,9 @@ pub async fn ask_engine(
       });
     }
 
-    let mut direct = Direct::new(store, &jar, roads.check, roads.transport);
+    let mut direct = Direct::new(store, &jar, roads.check, roads.transport, &accept);
 
     direct.presentation = Presentation::Browser(held.identity);
-    direct.accept_language = &accept;
     direct.byte_cap = ENGINE_BYTE_CAP;
 
     if held.warm_up

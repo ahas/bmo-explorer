@@ -159,6 +159,19 @@ impl std::fmt::Display for Declaration {
 
 /// `Accept-Language` for a search in `language`: its tag and language, then English.
 pub fn accept_language(language: Option<&Language>) -> String {
+  preferred_languages(language)
+    .iter()
+    .enumerate()
+    .map(|(at, one)| match at {
+      0 => one.clone(),
+      _ => format!("{one};q=0.{}", 10 - at),
+    })
+    .collect::<Vec<_>>()
+    .join(",")
+}
+
+/// The languages asked for, in the order they are preferred.
+pub fn preferred_languages(language: Option<&Language>) -> Vec<String> {
   let mut wanted: Vec<String> = language
     .map(|language| vec![language.tag(), language.language().to_owned()])
     .unwrap_or_default();
@@ -173,14 +186,5 @@ pub fn accept_language(language: Option<&Language>) -> String {
     seen.push(one.clone());
     new
   });
-
   wanted
-    .iter()
-    .enumerate()
-    .map(|(at, one)| match at {
-      0 => one.clone(),
-      _ => format!("{one};q=0.{}", 10 - at),
-    })
-    .collect::<Vec<_>>()
-    .join(",")
 }

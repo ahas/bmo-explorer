@@ -3,6 +3,7 @@ use std::io::Cursor;
 use std::sync::Arc;
 
 use super::testing::{Web, answer, check};
+use bmo_explorer::web::page_language::PageLanguage;
 use bmo_explorer::web::picture::*;
 
 fn png(width: u32, height: u32, alpha: bool) -> Vec<u8> {
@@ -60,9 +61,15 @@ async fn an_address_that_does_not_answer_with_a_picture_is_the_fetchs_own_failur
       .route("example.com", |_| answer(200, &[("content-type", "text/html")], b"<p>a page</p>")),
   );
   let store = MemoryPacing::default();
-  let failed = fetch_raster("https://example.com/page", &store, &check(StandingClock::at(1_000)), &*web)
-    .await
-    .unwrap_err();
+  let failed = fetch_raster(
+    "https://example.com/page",
+    &store,
+    &check(StandingClock::at(1_000)),
+    &*web,
+    &PageLanguage::default(),
+  )
+  .await
+  .unwrap_err();
 
   assert!(failed.message.contains("Not a raster image"));
 }

@@ -34,7 +34,7 @@ fn a_previewer_says_it_is_one_and_sends_no_browser_s_hints() {
   let headers = Presentation::Previewer.headers(FetchSite::CrossSite);
   let names: Vec<&str> = headers.iter().map(|(name, _)| *name).collect();
 
-  assert_eq!(names, ["accept", "accept-encoding", "accept-language", "user-agent"]);
+  assert_eq!(names, ["accept", "accept-encoding", "user-agent"]);
   assert!(headers.contains(&("user-agent", PREVIEWER_AGENT.to_owned())));
   assert!(PREVIEWER_AGENT.starts_with("facebookexternalhit/1.1"));
   assert_eq!(
