@@ -71,9 +71,9 @@ async fn ask(
   .unwrap()
 }
 
-// Carried from packages/web/web.test.ts: asks each engine at its own page, the Korean-native ones first, and reads them together
+// Carried from packages/web/web.test.ts: asks each engine at its own page, those naming the language first, and reads them together
 #[tokio::test]
-async fn each_engine_is_asked_at_its_own_page_the_korean_native_ones_first() {
+async fn each_engine_is_asked_at_its_own_page_those_naming_the_language_first() {
   let web = general_web();
   let store = MemoryPacing::default();
   let clock = StandingClock::at(10_000);

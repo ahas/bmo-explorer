@@ -647,7 +647,8 @@
   identification model, built into the program (`src/web/search/lid.176.NOTICE.md`), from its letters of
   other scripts than Latin where it has any; where the model is unsure of them, their script names the
   language. A query of Latin letters alone is named only where the model's probability reaches
-  0.4 + 5.5 / its letters, so that names, model numbers and codes name none. A region the tag does not name is the likeliest one in the Unicode data.
+  0.4 + 5.5 / its letters, so that most names, model numbers and codes name none. A region the tag does not
+  name is the likeliest one in the Unicode data.
 - **Every engine is told that value** in the form it takes: `Accept-Language` on each request, Bing News'
   `setlang` (the language alone, since a region narrows its feed), Yandex's `lang` and Wikimedia Commons' `uselang`. With no known language none of the three is sent.
 - **Engines are listed and asked by their standing:** those naming the query's language, then those

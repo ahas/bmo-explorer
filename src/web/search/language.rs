@@ -50,7 +50,7 @@ impl Language {
   /// The language `query` is written in, or none where that is not clear. Letters of another script than Latin
   /// decide alone, since names and code in Latin letters stand in queries of every language; where the model is
   /// unsure of them, their script names the language. Latin letters alone need a surer answer the fewer they
-  /// are, so that a name or a code names no language.
+  /// are, so that most names and codes name no language.
   pub fn of(query: &str) -> Option<Self> {
     let scripts = CodePointMapData::<Script>::new();
     // In the order first seen, so a tie goes to the script the query opens with.
