@@ -17,6 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use futures_util::stream::FuturesUnordered;
 use futures_util::{FutureExt, StreamExt};
 use tokio::sync::Notify;
+use unicode_width::UnicodeWidthStr;
 
 use crate::web::address::Check;
 use crate::web::browser::{FetchOptions, InLine};
@@ -125,27 +126,16 @@ pub struct SearchRoads<'a> {
   pub settings: &'a EngineSettings,
 }
 
-fn cjk_or_hangul(c: char) -> bool {
-  matches!(c, '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{9fff}' | '\u{ac00}'..='\u{d7af}')
-}
-
 /// The terms of the query an answer would have to carry: the query cut at everything that is not a letter or
-/// a digit, each term looked for as it stands — Latin runs of three characters and more, Korean, Japanese and
-/// Chinese words of two and more.
+/// a digit, each term looked for as it stands, where it is three columns wide or more: three Latin letters,
+/// two Korean, Chinese or Japanese characters.
 pub fn search_terms(query: &str) -> Vec<String> {
   let mut seen = HashSet::new();
 
   query
     .to_lowercase()
     .split(|c: char| !c.is_alphanumeric())
-    .filter(|term| !term.is_empty())
-    .filter(|term| {
-      if term.chars().any(cjk_or_hangul) {
-        term.chars().count() >= 2
-      } else {
-        term.chars().count() >= 3
-      }
-    })
+    .filter(|term| term.width() >= 3)
     .filter(|term| seen.insert(term.to_string()))
     .map(str::to_owned)
     .collect()

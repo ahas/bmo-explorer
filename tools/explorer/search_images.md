@@ -10,7 +10,7 @@ under `pacing`. A licence is never guessed.
 - `engines`: image engines to ask, each a roster name (`openverse`, `wikicommons.images`, `unsplash`) or a
   category; default: `[]`, every image engine.
 - `limit`: how many pictures, 1 to 30; default: 10.
-- `language`: the query's language, such as `ko` or `en`; default: any.
+- `language`: the results' language as a BCP 47 tag, such as `de` or `pt-BR`; give it where known, else it is read from the query.
 
 ```
 bmo use explorer/search_images --json '{"q": "<words>", "pacing": "<run name>", "limit": 10}'

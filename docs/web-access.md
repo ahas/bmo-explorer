@@ -40,8 +40,9 @@
   Linux desktop, Windows desktop, macOS desktop and an Android phone.
   - An identity sets `User-Agent`, `sec-ch-ua`, `sec-ch-ua-mobile` and `sec-ch-ua-platform`
     together, so the four never disagree.
-  - Sent with them: `Accept`, `Accept-Language` (`ko-KR`, `ko`, `en-US`, `en`), `Accept-Encoding`,
-    `Sec-Fetch-*`, and the upgrade and priority headers.
+  - Sent with them: `Accept`, `Accept-Language`, `Accept-Encoding`, `Sec-Fetch-*`, and the upgrade and priority
+    headers. A page read asks for `ko-KR`, `ko`, `en-US`, `en`; a search engine's request asks for the
+    search's language, then `en-US`, `en` (「Order and mixing」).
 - **Who uses which:**
   - Page fetches use the Linux desktop identity, but for a link preview's read (below).
   - A search engine keeps one identity, written in its recipe, and moves to the next only when a
@@ -603,7 +604,7 @@
   and reads the answer with that engine's own parser. No search service stands in between.
 - **An engine answers for itself.** Its module declares:
   - its name and its category;
-  - whether it is Korean-native;
+  - the languages it answers, in its roster entry;
   - how it builds its request and how it reads its answer into title, URL and snippet;
   - the block pages it recognises beyond the generic ones;
   - optionally a warm-up page whose cookies a first request should carry, and an alternate
@@ -623,24 +624,36 @@
 
 | Category | Engines | Asked at |
 |---|---|---|
-| General search | `naver`, `daum`, `duckduckgo`, `zapmeta`, `yandex` | Naver's and Daum's result pages, DuckDuckGo's lite page, ZapMeta's result page, Yandex's site-search page |
-| News | `naver news`, `daum news`, `bing news` | Naver's and Daum's news tabs, Bing News' RSS |
+| General search | `duckduckgo`, `zapmeta`, `yandex`, `naver`, `daum` | DuckDuckGo's lite page, ZapMeta's result page, Yandex's site-search page, Naver's and Daum's result pages |
+| News | `bing news`, `naver news`, `daum news` | Bing News' RSS, Naver's and Daum's news tabs |
 | Images | `openverse`, `wikicommons.images`, `unsplash` | Openverse's API, the Wikimedia Commons API over file pages, Unsplash's public search |
 | IT search | `github`, `stackoverflow` | GitHub's repository search API, the Stack Exchange API |
 
-- **Korean-native:** `naver`, `daum`, `naver news` and `daum news`.
+- **Languages:** each entry names the languages its engine answers: a language (`ko`), a language and a
+  region (`zh-TW`), or `*` for every language. `naver` answers `ko` and `*`; `daum`, `naver news` and
+  `daum news` answer `ko`; every other engine answers `*`. The operator's `search-engines.toml` lays over
+  them (docs/api.md, 「Settings and data」).
 - **Two that can find an English document:** the general roster never stands on one engine for
-  English. `duckduckgo`, `zapmeta` and `yandex` index the English-language web, and Naver and Daum
-  answer English queries as well. A roster that answers English questions through a single engine
+  English. `duckduckgo`, `zapmeta` and `yandex` index the English-language web, and Naver answers
+  English queries as well. A roster that answers English questions through a single engine
   is one refusal away from answering none of them.
 - **Before adding an engine** to a roster, ask it the questions the roster is for from this machine
   and read the results, because neither a refusal nor an off-query answer shows in a status code.
 
 ### Order and mixing
 
-- **The query's language** is the one the search names; where it names none, a query written in Hangul is
-  Korean and any other is asked in no language, so no engine is told one.
-- **Korean-native engines** are listed first for a Korean query and last for anything else.
+- **The query's language** is one value, a language and a region: the one the search names, as a BCP 47 tag,
+  else the one the query is written in, else none. A query is read by fastText's small language
+  identification model, built into the program (`src/web/search/lid.176.NOTICE.md`), from its letters of
+  other scripts than Latin where it has any; where the model is unsure of them, their script names the
+  language. A region the tag does not name is the likeliest one in the Unicode data.
+- **Every engine is told that value** in the form it takes: `Accept-Language` on each request, Bing News'
+  `mkt`, Yandex's `lang` and Wikimedia Commons' `uselang`. With no known language none of the three is sent.
+- **Engines are listed and asked by their standing:** those naming the query's language, then those
+  answering every language, then the rest, each in the roster's order.
+- **The rest are held back** where the language is known: they are asked only once no other engine has found
+  anything or is still waited for. An engine the caller named by its own name is never held back, and one
+  never asked stands in neither the failures nor the health record. With no known language none is held back.
 - **One engine per request,** each through its own engine queue, and the engines that have their slot are
   asked at once.
 - **A search ends on answers, never on time.** An engine has found something when it answered at least one

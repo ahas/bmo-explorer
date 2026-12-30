@@ -470,7 +470,7 @@
           },
           "language": {
             "default": null,
-            "description": "The language the hits are wanted in, such as \"ko\" or \"en\"; any where absent.",
+            "description": "The results' language as a BCP 47 tag (\"de\", \"pt-BR\"); give it where known, else it is read from the query.",
             "type": [
               "string",
               "null"
@@ -520,7 +520,7 @@
           },
           "language": {
             "default": null,
-            "description": "The language the query is written in, such as \"ko\" or \"en\"; any where absent.",
+            "description": "The results' language as a BCP 47 tag (\"de\", \"pt-BR\"); give it where known, else it is read from the query.",
             "type": [
               "string",
               "null"

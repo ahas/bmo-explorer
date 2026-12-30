@@ -32,8 +32,14 @@ flowchart TD
 - **The data root** is the folder `--data-root` names, or `BMO_DATA_DIR` where none is named; a placed tool
   reads it as `BMO_DATA_DIR` of its session record (「What a placed tool reads of its record」). This repository
   keeps its own folder in it, `explorer/`, and reads no other (docs/store.md).
-- **It reads one settings file, and it is the machine's operator's own:** `explorer/browser-road.toml` under the
-  data root that reading itself stands in, the road out every browser's connections are handed to, read within
+- **It reads two settings files, both the machine's operator's own,** under the data root that reading itself
+  stands in.
+- **`explorer/search-engines.toml`** lays over the languages the roster states for the search engines
+  (docs/web-access.md, 「Rosters」). Each table `[engine."<name>"]` names `languages`, a list of `*`, a
+  language or a language and a region; an engine it does not name keeps the roster's. It is read at each search
+  and each engine listing, so an edit holds from the next one on and stays through an update. A file that does
+  not read refuses both, naming the file and why; a name that is no engine's is passed over.
+- **`explorer/browser-road.toml`** is the road out every browser's connections are handed to, read within
   every check the browser's proxy makes (docs/web-access.md, 「The browser's network path」). Where it is not
   there nothing is asked of it and a browser goes out as the machine does; `BMO_BROWSER_ROAD` names the file
   outright where the operator keeps it elsewhere. What the web layer is otherwise built with stands beside the
@@ -92,7 +98,7 @@ flowchart TD
 | `explorer_link_preview` | `link_preview` | `url` | `url`; `title`, `description`, `siteName` and `image` as the page's head declares them for a preview, each null where it declares none |
 | `explorer_fetch_page` | `fetch_page` | `url` | `url`; `status`; `contentType`, as the server sent it; `html`, at most 512 KiB of the markup decoded as its charset says |
 | `explorer_fetch_raster` | `fetch_raster` | `url`; `width?` | `image`, the picture's bytes in base64, and `mimeType`: the picture as served, or where `width` is named and the picture is wider, redrawn as JPEG that wide |
-| `explorer_search_engines` | `search_engines` | nothing | `engines`, in the roster's order, each `name`, `category`, `koreanNative`, `state` (`unknown` where it has not been read) and `reason?`, `observedAt?`, `suspendedUntil?`, `elapsedMs?` and `resultCount?`; `cooldowns`, each a `reason` and the `restMs` an engine rests for it |
+| `explorer_search_engines` | `search_engines` | nothing | `engines`, in the roster's order, each `name`, `category`, `languages`, `state` (`unknown` where it has not been read) and `reason?`, `observedAt?`, `suspendedUntil?`, `elapsedMs?` and `resultCount?`; `cooldowns`, each a `reason` and the `restMs` an engine rests for it |
 
 - **`explorer_search_images` answers each picture as fields, not as text in a snippet:** `url` is the direct
   image address, `pageUrl` the page it stands on and null where the engine names none, `title`, `creator` and
@@ -290,7 +296,7 @@ the namespace `explorer`, with a JSON body naming the entry by `namespace` and `
   none. A page that answers anything but a success is refused with its status.
 - **`explorer/search_engines`,** handed nothing, fills the slot `common/search-engines`. Its structured content
   carries:
-  - `engines`, each engine in the roster's order: `name`, `category`, `korean_native`, `state` (`unknown` where
+  - `engines`, each engine in the roster's order: `name`, `category`, `languages`, `state` (`unknown` where
     it has not been read), and `reason?`, `observed_at?`, `suspended_until?`, `elapsed_ms?` and
     `result_count?`;
   - `cooldowns`, each a `reason` and the `ms` an engine rests for it.

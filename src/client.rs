@@ -98,7 +98,7 @@ pub struct WebSearchInput {
   /// How many hits to answer, 1 to 30; 10 where absent.
   #[serde(default)]
   pub limit: Option<u32>,
-  /// The language the hits are wanted in, such as "ko" or "en"; any where absent.
+  /// The results' language as a BCP 47 tag ("de", "pt-BR"); give it where known, else it is read from the query.
   #[serde(default)]
   pub language: Option<String>,
 }
@@ -127,7 +127,7 @@ pub struct ImageSearchInput {
   /// How many pictures to answer, 1 to 30; 10 where absent.
   #[serde(default)]
   pub limit: Option<u32>,
-  /// The language the query is written in, such as "ko" or "en"; any where absent.
+  /// The results' language as a BCP 47 tag ("de", "pt-BR"); give it where known, else it is read from the query.
   #[serde(default)]
   pub language: Option<String>,
 }

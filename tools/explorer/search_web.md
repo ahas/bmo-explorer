@@ -6,7 +6,7 @@ Asks the general search engines directly and answers each hit as fields.
 
 - `query` (required): the query, not blank.
 - `count`: how many hits, 1 to 30; default: 10.
-- `language`: the language the hits are wanted in, such as `ko` or `en`; default: any.
+- `language`: the results' language as a BCP 47 tag, such as `de` or `pt-BR`; give it where known, else it is read from the query.
 
 ```
 bmo use explorer/search_web --json '{"query": "<words>", "count": 10}'

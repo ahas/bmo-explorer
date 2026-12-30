@@ -378,7 +378,7 @@ pub struct ImageSearchAsk {
   /// How many pictures to answer, 1 to 30; 10 where absent.
   #[serde(default)]
   limit: Option<u32>,
-  /// The language the query is written in, such as "ko" or "en"; any where absent.
+  /// The results' language as a BCP 47 tag ("de", "pt-BR"); give it where known, else it is read from the query.
   #[serde(default)]
   language: Option<String>,
 }
@@ -434,7 +434,7 @@ pub struct WebSearchAsk {
   /// How many hits to answer, 1 to 30; 10 where absent.
   #[serde(default)]
   count: Option<u32>,
-  /// The language the hits are wanted in, such as "ko" or "en"; any where absent.
+  /// The results' language as a BCP 47 tag ("de", "pt-BR"); give it where known, else it is read from the query.
   #[serde(default)]
   language: Option<String>,
 }

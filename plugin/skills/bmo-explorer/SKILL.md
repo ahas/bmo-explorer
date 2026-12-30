@@ -12,9 +12,9 @@ tool's manual (`bmo use <tool> --describe`) carries its arguments and answer in 
 
 ## The web tools
 
-1. `web/web_search` with `query`; `count` 1 to 30 (default: 10), `language` (`ko`, `en`; default: any) and
-   `category` (`general`, `news`, `images`, `it`; default: `general`). It answers numbered hits, each a title,
-   a URL and a snippet.
+1. `web/web_search` with `query`; `count` 1 to 30 (default: 10), `language` (a BCP 47 tag such as `de` or
+   `pt-BR`; give it where known, else it is read from the query) and `category` (`general`, `news`, `images`,
+   `it`; default: `general`). It answers numbered hits, each a title, a URL and a snippet.
 
    ```
    bmo use web/web_search --json '{"query": "<words>"}'

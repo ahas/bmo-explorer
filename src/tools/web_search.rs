@@ -37,7 +37,7 @@ pub struct SearchInput {
   /// How many hits to return (default 10).
   #[schemars(range(min = 1, max = 30))]
   count: Option<u32>,
-  /// Result language such as "ko" or "en"; omit for any.
+  /// The results' language as a BCP 47 tag ("de", "pt-BR"); give it where known, else it is read from the query.
   language: Option<String>,
   /// Which engines to ask: general web, news, images or IT; omit for "general".
   category: Option<Category>,

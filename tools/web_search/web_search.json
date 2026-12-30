@@ -34,7 +34,7 @@
       ]
     },
     "language": {
-      "description": "Result language such as \"ko\" or \"en\"; omit for any.",
+      "description": "The results' language as a BCP 47 tag (\"de\", \"pt-BR\"); give it where known, else it is read from the query.",
       "type": [
         "string",
         "null"

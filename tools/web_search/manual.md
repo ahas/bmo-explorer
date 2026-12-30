@@ -6,7 +6,7 @@ Asks the search engines directly and returns their hits as they came. Nothing is
 
 - `query` (required): the search words, not empty.
 - `count`: how many hits, 1 to 30; default: 10.
-- `language`: the result language, such as `ko` or `en`; default: any.
+- `language`: the results' language as a BCP 47 tag, such as `de` or `pt-BR`; give it where known, else it is read from the query.
 - `category`: `general`, `news`, `images` or `it`; default: `general`.
 
 ```

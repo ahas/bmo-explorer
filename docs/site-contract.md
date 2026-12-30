@@ -43,7 +43,8 @@
     - the arrival is named as data, since it crosses the helper's socket: the address paths the
       site's check stands under, the titles the check shows, and whether an untitled page has
       arrived only at an address carrying one of given query pairs;
-  - `engine` — the search engines, for a site that refuses this machine's readers outright;
+  - `engine` — the search engines, asked in the language the query is written in, for a site that refuses
+    this machine's readers outright;
   - `document` — one page read and sliced the way `web_fetch` reads it, its PDF reading and its
     browser fallback included, for a tool whose site wraps another site's page or serves its sheets
     as PDFs; a tool may ask for a PDF's layout reading, which keeps a table's rows apart
