@@ -31,7 +31,8 @@ flowchart TD
 
 - **The data root** is the folder `--data-root` names, or `BMO_DATA_DIR` where none is named; a placed tool
   reads it as `BMO_DATA_DIR` of its session record (「What a placed tool reads of its record」). This repository
-  keeps its own folder in it, `explorer/`, and reads no other (docs/store.md).
+  keeps its own data in the folder `explorer/` of it (docs/store.md), and outside that folder reads only what
+  this section names.
 - **It reads three settings files of its own, all the machine's operator's,** under the data root that reading
   itself stands in, and one value of the installation's.
 - **`explorer/pages.toml`** names the page language: `language`, one BCP 47 tag, or an empty string for none. It
