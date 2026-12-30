@@ -3,9 +3,9 @@
 bmo-explorer is web reading as an upstream: the search engines asked directly, a page read as words, a link's
 preview, a page's markup as served, the picture at an address, the engines' standing, and a picture search whose
 hits carry their licence fields. It serves no HTTP of its own: its tools are its contract, served by its MCP
-server and placed with a tool host, and the client behind them is the Rust library of this repository. The one
-service it calls is the unit that gave a research run its branches, for a research branch (「What this repository
-calls」). This document is the whole of what it serves; another repository reaches it through nothing else.
+server and placed with a tool host, and the client behind them is the Rust library of this repository. It calls the
+unit that gave a research run its branches, for a research branch, and the model gateway, for a challenge's
+picture (「What this repository calls」). This document is the whole of what it serves; another repository reaches it through nothing else.
 
 ```mermaid
 flowchart TD
@@ -353,5 +353,6 @@ not read.
   base address of the record's `branchesAt`, under explorer's identity key, in JSON, by its `POST /branches` as its own `docs/api.md` states it: a branch of the
   record's run opened over an angle and answered once it has ended, or refused.
 
-  This repository names no such unit of its own: a record without `branchesAt` opens no branch, and nothing
-  else here calls one.
+  This repository names no such unit of its own: a record without `branchesAt` opens no branch.
+- **The model gateway, for a challenge's picture:** `POST /v1/chat/completions` asking `agent:challenge-reader`
+  (docs/web-access.md, 「When the browser meets a challenge」).

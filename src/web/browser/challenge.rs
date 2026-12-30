@@ -225,7 +225,7 @@ pub async fn attempt(
         };
       }
     };
-    let said = act(running, clock, &stage, vision, &mut place).await;
+    let said = act(running, clock, &stage, vision, &mut place, &mut log).await;
     // Every act the loop makes stands in the log, the one that worked included: the reader of a cleared page
     // is told what moved it, and the reader of a refusal sees each round that did not.
     log.push(said);
@@ -358,6 +358,7 @@ async fn act(
   stage: &Stage,
   vision: Option<&Arc<dyn Vision>>,
   place: &mut (f64, f64),
+  log: &mut Vec<String>,
 ) -> String {
   // The gap first by the ported ddddocr reading, where the pictures crossed the canvas untainted.
   if let Some(slider) = &stage.slider {
@@ -376,7 +377,7 @@ async fn act(
     }
 
     // Where the matcher had no pictures to read, the round is read off the screen.
-    if let Some(found) = look(running, vision).await
+    if let Some(found) = look(running, vision, log).await
       && found["kind"].as_str() == Some("slider")
       && let Some(gap) = found["gap_x"].as_f64()
     {
@@ -396,7 +397,7 @@ async fn act(
   }
 
   // What the page asks, read off the screen: words to type, a thing to click, or nothing to act on.
-  if let Some(found) = look(running, vision).await {
+  if let Some(found) = look(running, vision, log).await {
     match found["kind"].as_str().unwrap_or("none") {
       "text" => {
         if let Some(prompt) = text_of(&found) {
@@ -436,12 +437,32 @@ fn click_of(found: &Value) -> Option<(f64, f64)> {
   found["click"].get(0)?.as_f64().zip(found["click"].get(1)?.as_f64())
 }
 
-// One look at the screen for the round that needs it read; none where the road is not stood up or the
-// screenshot fails — a round then acts on what the page itself showed.
-async fn look(running: &dyn Running, vision: Option<&Arc<dyn Vision>>) -> Option<Value> {
-  let png = running.screenshot().await.ok()?;
+// One look at the screen for the round that needs it read; none where the road is not stood up, or where the
+// screenshot or the reading fails — a round then acts on what the page itself showed, and the log says why.
+async fn look(
+  running: &dyn Running,
+  vision: Option<&Arc<dyn Vision>>,
+  log: &mut Vec<String>,
+) -> Option<Value> {
+  let vision = vision?;
+  let read = match running.screenshot().await {
+    Ok(png) => vision.read(&png, ASK).await,
+    Err(failed) => Err(failed),
+  };
 
-  vision?.read(&png, ASK).await.ok()
+  match read {
+    Ok(found) => Some(found),
+    Err(failed) => {
+      let said = format!("could not read the screen: {}", failed.message);
+
+      // A round that looks twice for the same reason says it once.
+      if log.last() != Some(&said) {
+        log.push(said);
+      }
+
+      None
+    }
+  }
 }
 
 // The walk to a point and one press there, on the human path: the hand's arrival, the settle, the hold.

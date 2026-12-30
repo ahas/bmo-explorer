@@ -4,8 +4,9 @@
 # command line stand before it. It reads three settings files of its own, each only where the machine's operator
 # puts one there, and the installation's `language` in `env/receiver.toml` (docs/api.md, "Settings and data");
 # its store is made under the data root's `explorer/` as it is first opened (docs/store.md). Its picture reading
-# during a challenge asks the model gateway at its default address with the gateway's own key,
-# `env/llm-gateway.key`, which agency's declaration makes; with no key the challenge loop reads no picture.
+# during a challenge asks `agent:challenge-reader` at the model gateway's default address with the
+# gateway's own key, `env/llm-gateway.key`, which agency's declaration makes; with no key the challenge
+# loop reads no picture.
 
 install = 1
 

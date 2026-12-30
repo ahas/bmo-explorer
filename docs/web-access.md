@@ -327,7 +327,7 @@
   - sign in to anything, or pretend to be an account the profile is not signed in to
   - pass a CAPTCHA to a solving service or take its audio road; what a fetch road read does at a challenge is
     its own bounded loop of rounds, on the site's own check, the page's own shapes and, where a round needs a
-    picture read, this deployment's own vision model (「When the browser meets a challenge」)
+    picture read, the agent declared for that reading (「When the browser meets a challenge」)
 
 ### The browser's network path
 
@@ -562,14 +562,14 @@
   detected.
 - **Where a round needs the screen read:** where the page shows a slider it carries no picture of, or asks
   words or a pick the page does not say in its own text, one screenshot of the browser's own screen is asked of
-  the deployment's own Qwen vision model over the model gateway, on the owner's allowance of 2026-11-17 that
-  the tool may call his model from inside itself. The question names the shapes the answer may take and asks
-  for one JSON object: what kind of stage this stands for, where a box or a pick stands, where a slider's gap
-  stands, or what words to type. What comes back is acted on as a suggestion, and where no key for that gateway
-  stands in the data root, or the reading fails, the round acts on what the page itself showed. The road's
-  address, model name and key file are read from `BMO_VISION_ADDRESS`, `BMO_VISION_MODEL` and
-  `BMO_VISION_KEY_FILE`, each falling back to the gateway of this deployment, the `flash-next-coder` pool the
-  eye's see road stands on, and `llm-gateway.key` under the data root's `env/`.
+  the agency's agent for this feature, `agent:challenge-reader` at the model gateway; its provider, model and
+  fallbacks are that agent's settings. The question names the shapes the answer may take and asks for one JSON
+  object: what kind of stage this stands for, where a box or a pick stands, where a slider's gap stands, or what
+  words to type. What comes back is acted on as a suggestion. Where no key for that gateway stands in the data
+  root, or the reading fails, the round acts on what the page itself showed; a failed reading's reason, such as
+  why the feature rests and where its agent is picked, stands in the account. The road's address and key file
+  are read from `BMO_VISION_ADDRESS` and `BMO_VISION_KEY_FILE`, each falling back to the gateway of this
+  deployment and `llm-gateway.key` under the data root's `env/`.
 - **The gap of a slider:** where the page carried its two pictures, the hole is read by the two slider
   algorithms of ddddocr (MIT licence) re-expressed as plain Rust over the picture library this repository
   already stands on — an edge-matching read of the piece over the board, and a column-difference read for a
@@ -578,8 +578,8 @@
 - **The read's one retry:** when the loop ends, the address asked for is opened once more and its page read as
   every browser page is read. That is the read's one retry, and a refusal after it is final for that read.
 - **Never a solver service, and never a claim:** nothing goes to a paid solving service, no audio road is
-  taken and no puzzle is answered by guessing; what the vision model and the matcher read are this
-  deployment's own readings of a picture this layer took itself, on the owner's allowance above. A challenge
+  taken and no puzzle is answered by guessing; what the agent and the matcher read are
+  readings of a picture this layer took itself. A challenge
   that stands is not solved and is never claimed as solved or bypassed: it stays a block.
 - **What is said either way:** a page that comes through is answered as any browser page, and the
   `web_captcha` tool heads it with the line `CHALLENGE CLEARED`; a page the browser read with no challenge

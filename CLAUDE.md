@@ -17,8 +17,8 @@ page language (`docs/api.md`, 「Settings and data」).
 
 This repository is `bmo-explorer`: the client of its seven web operations, the MCP server `bmo-explorer mcp` and
 its `bmo-explorer` skill, the web tools a tool host places, the shared web helper and the site contract.
-`docs/api.md` is everything it serves; the one service it calls is the unit that gave a research run its branches,
-for a research branch (`docs/api.md`, 「What this repository calls」).
+`docs/api.md` is everything it serves; it calls the unit that gave a research run its branches, for a research
+branch, and the model gateway, for a challenge's picture (`docs/api.md`, 「What this repository calls」).
 
 ## Rules
 

@@ -615,6 +615,38 @@ async fn a_slider_without_pictures_is_read_off_the_screen() {
   );
 }
 
+// A reading that fails is told in the round's account once, and the round goes on by what the page showed.
+#[tokio::test]
+async fn a_failed_screen_reading_is_logged_and_the_round_goes_on() {
+  let stage = json!({
+    "dpr": 1, "boxPoint": { "x": 131.0, "y": 320.0 },
+    "slider": { "x": 40.0, "y": 200.0, "boardX": 10.0, "boardScale": 1.0, "piece": null, "background": null },
+    "input": null,
+  });
+  let script = script(vec![gate(), page()], stage, Clear::OnRelease);
+  let document = read(&script, true, Bounds::default(), Some(Arc::new(Refusing))).await.unwrap();
+
+  let ChallengeMark::Cleared(tried) = document.challenge else {
+    panic!("the box click was to clear it")
+  };
+  assert_eq!(
+    tried.log,
+    ["could not read the screen: the feature rests".to_owned(), "clicked its box".to_owned()]
+  );
+}
+
+struct Refusing;
+
+impl Vision for Refusing {
+  fn read<'a>(&'a self, _: &'a [u8], _: &'a str) -> Answer<'a, WebResult<Value>> {
+    Box::pin(async { Err(WebError::new("the feature rests", Failure::Transport)) })
+  }
+
+  fn road(&self) -> &'static str {
+    "the test road"
+  }
+}
+
 // A slider widget built from a plain image handle swallows a walked press as its picture being moved, so the
 // probe takes that drag off the handle before naming it: only then does the piece follow the pull at all.
 #[tokio::test]

@@ -4,7 +4,11 @@
 
 use std::path::Path;
 
-use bmo_explorer::web::vision::{Gateway, json_of};
+use axum::http::StatusCode;
+use axum::routing::post;
+use axum::{Json, Router};
+use bmo_explorer::web::vision::{Gateway, Vision, json_of};
+use serde_json::{Value, json};
 
 // The one JSON object of an answer is taken whole, however the model fenced or spoke around it — including an
 // answer whose note holds braces.
@@ -39,4 +43,29 @@ fn no_vision_road_stands_up_where_the_saved_key_is_not_there() {
   let root = tempfile::tempdir().expect("a data root of the test's own");
 
   assert!(Gateway::open(Path::new(root.path())).is_none());
+}
+
+// The picture is asked of the feature's agent, and a refusal reaches the caller in the gateway's own words.
+#[tokio::test]
+async fn the_feature_agent_is_asked_and_its_refusal_is_told() {
+  let (asked, mut heard) = tokio::sync::mpsc::unbounded_channel();
+  let routes = Router::new().route(
+    "/v1/chat/completions",
+    post(move |Json(body): Json<Value>| async move {
+      asked.send(body).unwrap();
+
+      let refusal =
+        json!({ "error": { "message": "the feature rests; pick an agent", "code": "function-off" } });
+
+      (StatusCode::CONFLICT, Json(refusal))
+    }),
+  );
+  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+  let address = format!("http://{}", listener.local_addr().unwrap());
+  tokio::spawn(async move { axum::serve(listener, routes).await });
+
+  let failed = Gateway::at(&address, "test-key").read(b"png", "what is this").await.unwrap_err();
+
+  assert!(failed.message.contains("the feature rests; pick an agent"), "{}", failed.message);
+  assert_eq!(heard.recv().await.unwrap()["model"], "agent:challenge-reader");
 }
