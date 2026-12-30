@@ -39,3 +39,8 @@ host's claims and calls to them.
 The version is the set's, in semver, read off the git tag when a build is made; the Cargo manifest's version is a
 placeholder that never moves. It moves only at a release the owner declares, and a commit or a deploy moves none
 (docs/api.md, 「Versioning」).
+
+## Licence
+
+MIT (`LICENSE`), except the language identification model `src/web/search/lid.176.ftz`, which is Meta's
+under CC BY-SA 3.0 (`src/web/search/lid.176.NOTICE.md`).

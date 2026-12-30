@@ -38,3 +38,8 @@ cargo fmt --all --check
 
 バージョンはセット全体のもの(semver)で、ビルド時に git タグから読み取り、Cargo マニフェストのバージョンは動かない
 プレースホルダーです。バージョンはオーナーが宣言したリリースでのみ上がり、コミットやデプロイでは変わりません(docs/api.md、「Versioning」)。
+
+## ライセンス
+
+MIT（`LICENSE`）です。ただし言語識別モデル `src/web/search/lid.176.ftz` の 1 ファイルは MIT ではなく、Meta が
+CC BY-SA 3.0 で配布しているものです（`src/web/search/lid.176.NOTICE.md`）。

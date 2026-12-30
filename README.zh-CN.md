@@ -35,3 +35,8 @@ cargo fmt --all --check
 
 版本属于整个套件(semver),在构建时从 git 标签读取,Cargo 清单中的版本只是永不变动的占位值。版本只在所有者宣布发布时
 才会变动,提交或部署都不会改变它(docs/api.md,「Versioning」)。
+
+## 许可证
+
+MIT（`LICENSE`）。但语言识别模型 `src/web/search/lid.176.ftz` 这一个文件不适用 MIT，它由 Meta 以
+CC BY-SA 3.0 发布（`src/web/search/lid.176.NOTICE.md`）。

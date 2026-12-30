@@ -37,3 +37,8 @@ cargo fmt --all --check
 
 버전은 세트 전체의 것(semver)이며 빌드할 때 git 태그에서 읽고, Cargo 매니페스트의 버전은 움직이지 않는 자리표시
 값입니다. 버전은 소유자가 선언한 릴리스에서만 올라가며, 커밋이나 배포로는 바뀌지 않습니다(docs/api.md, 「Versioning」).
+
+## 라이선스
+
+MIT(`LICENSE`)입니다. 다만 언어 식별 모델 `src/web/search/lid.176.ftz` 한 파일은 MIT가 아니라 Meta가
+CC BY-SA 3.0으로 배포한 것입니다(`src/web/search/lid.176.NOTICE.md`).
