@@ -377,6 +377,7 @@ dependencies = [
  "tokio-socks",
  "tokio-tungstenite",
  "toml",
+ "unicode-width",
  "url",
 ]
 

@@ -648,7 +648,7 @@
   other scripts than Latin where it has any; where the model is unsure of them, their script names the
   language. A region the tag does not name is the likeliest one in the Unicode data.
 - **Every engine is told that value** in the form it takes: `Accept-Language` on each request, Bing News'
-  `mkt`, Yandex's `lang` and Wikimedia Commons' `uselang`. With no known language none of the three is sent.
+  `setlang` (the language alone, since a region narrows its feed), Yandex's `lang` and Wikimedia Commons' `uselang`. With no known language none of the three is sent.
 - **Engines are listed and asked by their standing:** those naming the query's language, then those
   answering every language, then the rest, each in the roster's order.
 - **The rest are held back** where the language is known: they are asked only once no other engine has found

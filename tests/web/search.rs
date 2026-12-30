@@ -550,20 +550,19 @@ async fn every_engine_of_a_search_is_told_the_querys_language_and_region() {
       .map(|(_, value)| value.into_owned())
   };
 
-  for (query, header, market, language) in [
-    ("베란다 텃밭 상추", "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7", Some("ko-KR"), Some("ko")),
+  for (query, header, language) in [
+    ("베란다 텃밭 상추", "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7", Some("ko")),
     (
       "Fahrradreparatur selber machen Anleitung",
       "de-DE,de;q=0.9,en-US;q=0.8,en;q=0.7",
-      Some("de-DE"),
       Some("de"),
     ),
-    ("NVIDIA RTX 5090", "en-US,en;q=0.9", None, None),
+    ("NVIDIA RTX 5090", "en-US,en;q=0.9", None),
   ] {
     let asked = sent(query).await;
 
     assert!(asked.iter().all(|one| one.accept_language == header), "{query}: {asked:?}");
-    assert_eq!(told(&asked, "www.bing.com", "mkt").as_deref(), market, "{query}");
+    assert_eq!(told(&asked, "www.bing.com", "setlang").as_deref(), language, "{query}");
     assert_eq!(told(&asked, "yandex.com", "lang").as_deref(), language, "{query}");
     assert_eq!(told(&asked, "commons.wikimedia.org", "uselang").as_deref(), language, "{query}");
   }

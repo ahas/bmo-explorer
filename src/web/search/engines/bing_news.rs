@@ -84,11 +84,12 @@ impl Engine for BingNews {
   }
 
   fn request(&self, query: &EngineQuery<'_>) -> String {
-    let market = query.language.filter(|language| language.region().is_some()).map(Language::tag);
     let mut pairs = vec![("q", query.query), ("format", "rss")];
 
-    if let Some(market) = &market {
-      pairs.push(("mkt", market));
+    // The language alone: a market (`mkt`, `cc`) narrows the feed in many languages and answers no feed for
+    // some regions.
+    if let Some(language) = query.language.map(Language::language) {
+      pairs.push(("setlang", language));
     }
 
     with_query(BING_FEED, &pairs)
