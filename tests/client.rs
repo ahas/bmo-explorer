@@ -291,7 +291,7 @@ async fn an_image_search_asks_only_image_engines_and_answers_their_fields() {
   );
 }
 
-// What a page read, a preview and a picture read ask for under the installation file `installed`.
+// What a page read, a preview, a source read and a picture read ask for under the installation file `installed`.
 async fn asked_under(installed: &str) -> Vec<String> {
   let folder = tempfile::tempdir().unwrap();
   let receiver = folder.path().join("receiver.toml");
@@ -311,6 +311,7 @@ async fn asked_under(installed: &str) -> Vec<String> {
 
   client.web_fetch("https://site.test/article").await.unwrap();
   client.link_preview("https://site.test/article").await.unwrap();
+  client.fetch_page("https://site.test/article").await.unwrap();
   client.fetch_raster(&raster).await.unwrap();
 
   web.asked().into_iter().map(|asked| asked.accept_language).collect()
@@ -320,9 +321,14 @@ async fn asked_under(installed: &str) -> Vec<String> {
 async fn every_direct_read_asks_in_the_page_language_and_a_broken_installation_file_fails_none() {
   let german = "de-DE,de;q=0.9,en-US;q=0.8,en;q=0.7";
 
-  assert_eq!(asked_under("language = \"de\"\n").await, [german; 3]);
+  assert_eq!(asked_under("language = \"de\"\n").await, [german; 4]);
 
-  for installed in ["token = \"secret\"\nlanguage = \n", "language = \"not a tag\"\n", "language = 1\n"] {
-    assert_eq!(asked_under(installed).await, ["mul"; 3], "{installed}");
+  for installed in [
+    "token = \"secret\"\nlanguage = \n",
+    "language = \"not a tag\"\n",
+    "language = 1\n",
+    "language = \"\"\n",
+  ] {
+    assert_eq!(asked_under(installed).await, ["mul"; 4], "{installed}");
   }
 }
