@@ -10,6 +10,7 @@ use bmo_explorer::client::{Explorer, ImageSearchInput, RasterInput, WebSearchInp
 use bmo_explorer::web::browser::road::Roads;
 use bmo_explorer::web::browser::{BrowserDocument, BrowserFetcher};
 use bmo_explorer::web::identity::PREVIEWER_AGENT;
+use bmo_explorer::web::search::settings::EngineSettings;
 use bmo_explorer::web::session::{SessionParts, WebSession};
 
 use crate::web::testing::{FakeBrowser, Web, answer, check, fixture, html};
@@ -42,6 +43,7 @@ fn client_drawing(web: Web, document: BrowserDocument) -> (Explorer, Arc<Web>, A
     transport: web.clone(),
     check: check(StandingClock::at(1_000_000)),
     roads: Roads::default(),
+    engine_settings: EngineSettings::default(),
     host_interval_ms: 0,
     browsers: Some(Arc::new(move |_| made.clone())),
     vision: None,

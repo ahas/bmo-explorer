@@ -48,9 +48,12 @@
               "null"
             ]
           },
-          "koreanNative": {
-            "description": "Asked first for a Korean query and last for any other.",
-            "type": "boolean"
+          "languages": {
+            "description": "The languages it answers, `*` for every one: the roster's, or the operator's over them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "name": {
             "type": "string"
@@ -95,7 +98,7 @@
         "required": [
           "name",
           "category",
-          "koreanNative",
+          "languages",
           "state"
         ],
         "type": "object"

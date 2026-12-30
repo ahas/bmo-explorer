@@ -23,7 +23,7 @@ use crate::web::identity::{self, Presentation};
 use crate::web::jar::Jar;
 use crate::web::pacing::{Pacing, Recipe, Route, store_failure, wait_for_host};
 use crate::web::search::Licence;
-use crate::web::search::language::{Language, accept_language};
+use crate::web::search::language::{Declaration, Language, accept_language};
 use crate::web::text::squeeze;
 
 /// One result as an engine lists it.
@@ -167,7 +167,7 @@ pub trait Engine: Send + Sync {
 /// What the roster declares of an engine.
 pub struct Declared {
   pub category: &'static str,
-  pub korean_native: bool,
+  pub languages: &'static [Declaration],
 }
 
 /// The roster's entry for an engine by its name.
@@ -180,7 +180,7 @@ pub fn declared(name: &str) -> Declared {
 
   Declared {
     category: entry.category.as_str(),
-    korean_native: entry.korean_native,
+    languages: &entry.languages,
   }
 }
 

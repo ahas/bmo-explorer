@@ -17,6 +17,7 @@ use crate::web::error::{Failure, WebError, WebResult};
 use crate::web::jar::Jar;
 use crate::web::pacing::{Pacing, wait_for_host};
 use crate::web::pdf::{is_pdf, pdf_text};
+use crate::web::search::settings::EngineSettings;
 use crate::web::slice::{DEFAULT_FETCH_CHARS, FetchSlice, slice_content};
 use crate::web::text::tidy;
 
@@ -137,6 +138,9 @@ pub struct SessionParts {
   /// the same reading stand under, with `BMO_BROWSER_ROAD` naming the file outright over it. Parts built by a
   /// test name no road unless the test gives one, so a run of tests never meets the machine's own file.
   pub roads: Roads,
+  /// The operator's word on the search engines, under the same data root; nothing laid over the roster where a
+  /// test names no file.
+  pub engine_settings: EngineSettings,
   /// The pacing between two requests to one host.
   pub host_interval_ms: u64,
   /// How the browser a session falls back to is made, under the session's guard; the machine's browser where
@@ -196,6 +200,10 @@ impl WebSession {
 
   pub fn check(&self) -> &Check {
     &self.parts.check
+  }
+
+  pub fn engine_settings(&self) -> &EngineSettings {
+    &self.parts.engine_settings
   }
 
   pub fn transport(&self) -> &Arc<dyn Transport> {

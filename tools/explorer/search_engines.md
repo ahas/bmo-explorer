@@ -15,7 +15,7 @@ bmo use explorer/search_engines --json '{}'
 
 An object:
 
-- `engines`: each with `name`, `category`, `korean_native` and `state` (`healthy`, `degraded`, `suspended`, or
+- `engines`: each with `name`, `category`, `languages` (the languages it answers, `*` for every one) and `state` (`healthy`, `degraded`, `suspended`, or
   `unknown` where it has not been read), and, where known, `reason`, `observed_at`, `suspended_until`,
   `elapsed_ms` and `result_count`. Times are Unix milliseconds.
 - `cooldowns`: each a `reason` and the `ms` an engine rests after a refusal of that kind.

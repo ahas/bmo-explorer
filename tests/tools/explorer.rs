@@ -18,7 +18,7 @@ fn session(data_root: &Path) -> Session {
 }
 
 #[tokio::test]
-async fn the_engines_come_in_the_roster_s_order_with_their_last_state_and_the_rests() {
+async fn the_engines_come_in_the_roster_s_order_with_their_languages_their_last_state_and_the_rests() {
   let root = tempfile::tempdir().unwrap();
   let health = EngineHealth {
     engine: "daum".into(),
@@ -31,6 +31,11 @@ async fn the_engines_come_in_the_roster_s_order_with_their_last_state_and_the_re
   };
 
   StorePacing::new(store::place(root.path())).set_health(health).await.unwrap();
+  std::fs::write(
+    root.path().join("explorer/search-engines.toml"),
+    "[engine.duckduckgo]\nlanguages = [\"de\", \"zh-TW\"]\n",
+  )
+  .unwrap();
 
   let answer = SearchEngines.call(&session(root.path()), json!({})).await.unwrap();
   let engines: EnginesOutput = serde_json::from_value(answer.structured.unwrap()).unwrap();
@@ -38,14 +43,19 @@ async fn the_engines_come_in_the_roster_s_order_with_their_last_state_and_the_re
   let roster: Vec<&str> = ROSTER.engine.iter().map(|engine| engine.name.as_str()).collect();
 
   assert_eq!(names, roster);
+
+  let listed = |name: &str| {
+    serde_json::to_value(engines.engines.iter().find(|engine| engine.name == name).unwrap()).unwrap()
+  };
+
   assert_eq!(
-    serde_json::to_value(&engines.engines[0]).unwrap(),
-    json!({ "name": "naver", "category": "general", "korean_native": true, "state": "unknown" })
+    listed("duckduckgo"),
+    json!({ "name": "duckduckgo", "category": "general", "languages": ["de", "zh-TW"], "state": "unknown" })
   );
   assert_eq!(
-    serde_json::to_value(&engines.engines[1]).unwrap(),
+    listed("daum"),
     json!({
-      "name": "daum", "category": "general", "korean_native": true, "state": "suspended",
+      "name": "daum", "category": "general", "languages": ["ko"], "state": "suspended",
       "reason": "rate: HTTP 429", "observed_at": 1_000, "suspended_until": 181_000, "elapsed_ms": 320,
       "result_count": 0,
     })

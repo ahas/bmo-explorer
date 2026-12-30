@@ -1,13 +1,14 @@
 //! The web search (docs/web-access.md, 「Search engines」): the engines of the asked category asked at once,
 //! each through its own road, until the answers in hand are enough; the answers measured against the query,
-//! listed the Korean-native ones first for a Korean query and mixed one from each engine in turn, and the
-//! health of every engine that answered or failed written down.
+//! listed the engines naming the query's language first and mixed one from each engine in turn, and the health
+//! of every engine that answered or failed written down.
 
 mod answer;
 pub mod engine;
 pub mod engines;
 pub mod language;
 pub mod roster;
+pub mod settings;
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -25,7 +26,8 @@ use crate::web::pacing::{EngineHealth, EngineState, Pacing, store_failure};
 use engine::{
   Asked, Engine, EngineQuery, EngineRoads, Found, Outcome, Render, ask_engine, engine_key, rest_ms,
 };
-use language::Language;
+use language::{Declaration, Language};
+use settings::EngineSettings;
 
 pub use answer::{
   DEFAULT_SEARCH_COUNT, Hit, ImageResults, Licence, MAX_SEARCH_COUNT, Picture, SearchResults,
@@ -36,14 +38,14 @@ pub const SEARCH_ENGINE_INTERVAL_MS: u64 = 2_000;
 /// Every engine, in the order the roster of the shared policy names them. Adding an engine is writing its
 /// module and naming it here; nothing else anywhere is told about it.
 pub const ENGINES: [&dyn Engine; 13] = [
-  &engines::NAVER,
-  &engines::DAUM,
   &engines::DuckDuckGo,
   &engines::ZapMeta,
   &engines::Yandex,
+  &engines::NAVER,
+  &engines::DAUM,
+  &engines::BingNews,
   &engines::NAVER_NEWS,
   &engines::DAUM_NEWS,
-  &engines::BingNews,
   &engines::Openverse,
   &engines::WikimediaCommons,
   &engines::Unsplash,
@@ -110,6 +112,8 @@ pub struct Search<'a> {
   pub engine_interval_ms: Option<u64>,
   /// The engines to ask by their roster names, in place of the category's; the category's where it is empty.
   pub engines: &'a [&'a str],
+  /// The names the caller gave. An engine among them is asked whatever its languages.
+  pub named: &'a [&'a str],
 }
 
 /// What a search is asked through.
@@ -118,6 +122,7 @@ pub struct SearchRoads<'a> {
   pub check: &'a Check,
   pub transport: &'a dyn Transport,
   pub render: Option<Render>,
+  pub settings: &'a EngineSettings,
 }
 
 fn cjk_or_hangul(c: char) -> bool {
@@ -170,18 +175,25 @@ fn off_topic_terms(query: &str, haystacks: &[String]) -> Option<String> {
   })
 }
 
-/// Korean-native engines come first for a Korean query and last for any other, so the engine best placed to
-/// answer is listed first.
-pub fn asking_order<T: Copy>(
-  engines: &[T],
-  korean_native: impl Fn(T) -> bool,
-  language: Option<&str>,
-) -> Vec<T> {
-  let korean = language.is_some_and(|language| language.to_lowercase().starts_with("ko"));
-  let native: Vec<T> = engines.iter().copied().filter(|one| korean_native(*one)).collect();
-  let rest: Vec<T> = engines.iter().copied().filter(|one| !korean_native(*one)).collect();
+/// Where an engine stands for a search's language, the better one first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Standing {
+  /// It names the language.
+  Named,
+  /// It answers every language.
+  Every,
+  /// Neither.
+  Other,
+}
 
-  if korean { [native, rest].concat() } else { [rest, native].concat() }
+fn standing(declared: &[Declaration], language: Option<&Language>) -> Standing {
+  if language.is_some_and(|language| declared.iter().any(|one| one.names(language))) {
+    Standing::Named
+  } else if declared.iter().any(Declaration::every) {
+    Standing::Every
+  } else {
+    Standing::Other
+  }
 }
 
 /// One hit from each answering engine in turn, so one engine's first page never pushes every other engine's
@@ -569,8 +581,10 @@ async fn take_turns(
 }
 
 /// The engines of the roster asked at once for what the search wants, and what came of each, in the order they
-/// are listed. The search waits for another engine's answer only while what it holds is not enough, and never
-/// by the time (docs/web-access.md, 「Order and mixing」).
+/// are listed. An engine that answers neither the query's language nor every language is held back, unless the
+/// caller named it, and asked only once the others have found nothing. The search waits for another engine's
+/// answer only while what it holds is not enough, and never by the time (docs/web-access.md, 「Order and
+/// mixing」).
 async fn ask_all(
   roster: Vec<&'static dyn Engine>,
   search: &Search<'_>,
@@ -578,11 +592,12 @@ async fn ask_all(
   asked: Asked,
 ) -> WebResult<AskAll> {
   let language = Language::of_search(search.query, search.language);
-  let engines = asking_order(
-    &roster,
-    |one| engine::declared(one.name()).korean_native,
-    language.as_ref().map(Language::language),
-  );
+  let settled = roads.settings.read()?;
+  let standing_of = |engine: &dyn Engine| standing(settled.languages(engine.name()), language.as_ref());
+  let mut engines = roster;
+
+  // Stable, so engines of one standing keep the roster's order.
+  engines.sort_by_key(|engine| standing_of(*engine));
   let asking = Asking {
     query: EngineQuery {
       query: search.query,
@@ -601,7 +616,12 @@ async fn ask_all(
   let mut seen: Vec<Option<Seen>> = engines.iter().map(|_| None).collect();
   let mut prior: Vec<EngineHealth> =
     engines.iter().map(|engine| EngineHealth::unknown(engine.name())).collect();
-  let mut unasked: Vec<usize> = (0..engines.len()).collect();
+  // With no known language no engine is out of place, and none is held back.
+  let (mut held, mut unasked): (Vec<usize>, Vec<usize>) = (0..engines.len()).partition(|&at| {
+    language.is_some()
+      && standing_of(engines[at]) == Standing::Other
+      && !search.named.contains(&engines[at].name())
+  });
   let in_line: Vec<Arc<AtomicBool>> = engines.iter().map(|_| Arc::default()).collect();
   let changed = Arc::new(Notify::new());
   let mut running = FuturesUnordered::new();
@@ -627,7 +647,12 @@ async fn ask_all(
 
     let found = seen.iter().flatten().filter(|one| one.found()).count();
     let at_work = (0..engines.len())
-      .filter(|at| seen[*at].is_none() && !unasked.contains(at) && !in_line[*at].load(Ordering::SeqCst))
+      .filter(|at| {
+        seen[*at].is_none()
+          && !unasked.contains(at)
+          && !held.contains(at)
+          && !in_line[*at].load(Ordering::SeqCst)
+      })
       .count();
 
     if (found >= 1 && at_work == 0) || (found >= 2 && at_work == 1) {
@@ -635,6 +660,12 @@ async fn ask_all(
     }
 
     if at_work == 0 && !unasked.is_empty() {
+      take = true;
+      continue;
+    }
+
+    if found == 0 && at_work == 0 && !held.is_empty() {
+      unasked = std::mem::take(&mut held);
       take = true;
       continue;
     }
@@ -656,6 +687,11 @@ async fn ask_all(
   let mut all = AskAll::default();
 
   for (at, (one, health)) in seen.into_iter().zip(prior).enumerate() {
+    // An engine never asked has nothing to say for or against it.
+    if held.contains(&at) {
+      continue;
+    }
+
     let one = one.unwrap_or_else(|| {
       let why = if unasked.contains(&at) {
         "its next turn was too far off"

@@ -21,6 +21,7 @@ use crate::web::jar::StoredCookie;
 use crate::web::pacing::{Boxed, EngineHealth, Pacing, Recipe, StorePacing};
 use crate::web::picture::{fetch_raster, raster};
 use crate::web::search::SearchRoads;
+use crate::web::search::settings::EngineSettings;
 
 /// Every entry the executable answers, as its manifest declares them.
 pub const TOOLS: &[&dyn Served] =
@@ -287,7 +288,8 @@ pub struct EnginesOutput {
 pub struct EngineOutput {
   pub name: String,
   pub category: String,
-  pub korean_native: bool,
+  /// The languages it answers, `*` for every one.
+  pub languages: Vec<String>,
   /// `healthy`, `degraded`, `suspended`, or `unknown` where it has not been read.
   pub state: String,
   #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -326,7 +328,11 @@ impl Tool for SearchEngines {
       Ok(store) => store,
       Err(refused) => return refused,
     };
-    let standing = match engine_standing(&store).await {
+    let data_root = match session.data_root() {
+      Ok(data_root) => data_root,
+      Err(why) => return Answer::refusal(format!("ERROR: {why}")),
+    };
+    let standing = match engine_standing(&store, &EngineSettings::under(&data_root)).await {
       Ok(standing) => standing,
       Err(why) => return Answer::refusal(format!("ERROR: {}", why.error)),
     };
@@ -336,7 +342,7 @@ impl Tool for SearchEngines {
       .map(|engine| EngineOutput {
         name: engine.name,
         category: engine.category,
-        korean_native: engine.korean_native,
+        languages: engine.languages,
         state: engine.state,
         reason: engine.reason,
         observed_at: engine.observed_at,
@@ -395,6 +401,10 @@ impl Tool for SearchImages {
       Ok(pacing) => pacing,
       Err(refused) => return refused,
     };
+    let data_root = match session.data_root() {
+      Ok(data_root) => data_root,
+      Err(why) => return Answer::refusal(format!("ERROR: {why}")),
+    };
     let asked = ImageSearchInput {
       q: input.q,
       engines: input.engines,
@@ -406,6 +416,7 @@ impl Tool for SearchImages {
       check: &Check::default(),
       transport: &*network(),
       render: None,
+      settings: &EngineSettings::under(&data_root),
     };
 
     match picture_search(&asked, &roads).await {

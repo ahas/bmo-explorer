@@ -9,6 +9,7 @@ use icu_locale::subtags::Region;
 use icu_locale::{LanguageIdentifier, Locale, LocaleExpander};
 use icu_properties::props::Script;
 use icu_properties::{CodePointMapData, PropertyNamesShort};
+use serde::Deserialize;
 
 // The model's probability under which its label is a guess.
 const SURE: f32 = 0.6;
@@ -101,6 +102,51 @@ impl Language {
     match self.region() {
       Some(region) => format!("{}-{region}", self.language()),
       None => self.language().to_owned(),
+    }
+  }
+}
+
+/// A language an engine declares it answers: `*` for every language, a language for each of its regions, or a
+/// language and a region for that one alone.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(try_from = "String")]
+pub struct Declaration(Option<(icu_locale::subtags::Language, Option<Region>)>);
+
+impl Declaration {
+  pub fn every(&self) -> bool {
+    self.0.is_none()
+  }
+
+  /// Whether it names `language` itself, which `*` does not.
+  pub fn names(&self, language: &Language) -> bool {
+    self.0.is_some_and(|(named, region)| {
+      named == language.language && region.is_none_or(|region| language.region == Some(region))
+    })
+  }
+}
+
+impl TryFrom<String> for Declaration {
+  type Error = String;
+
+  fn try_from(written: String) -> Result<Self, String> {
+    if written == "*" {
+      return Ok(Self(None));
+    }
+
+    LanguageIdentifier::try_from_str(&written)
+      .ok()
+      .filter(|id| !id.language.is_unknown() && id.script.is_none() && id.variants.is_empty())
+      .map(|id| Self(Some((id.language, id.region))))
+      .ok_or_else(|| format!("{written:?} is not *, a language or a language and a region"))
+  }
+}
+
+impl std::fmt::Display for Declaration {
+  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    match self.0 {
+      None => f.write_str("*"),
+      Some((language, None)) => f.write_str(language.as_str()),
+      Some((language, Some(region))) => write!(f, "{language}-{region}"),
     }
   }
 }

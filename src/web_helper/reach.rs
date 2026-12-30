@@ -188,12 +188,14 @@ impl WebRun {
         category,
         engine_interval_ms: self.research.engine_interval_ms,
         engines: &[],
+        named: &[],
       },
       &SearchRoads {
         store: &**self.session.store(),
         check: self.session.check(),
         transport: &**self.session.transport(),
         render,
+        settings: self.session.engine_settings(),
       },
     )
     .await

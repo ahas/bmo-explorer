@@ -1,4 +1,4 @@
-use bmo_explorer::web::search::language::{Language, accept_language};
+use bmo_explorer::web::search::language::{Declaration, Language, accept_language};
 use sha2::{Digest, Sha256};
 
 fn tag(language: Option<Language>) -> Option<String> {
@@ -42,6 +42,22 @@ fn a_named_tag_comes_before_the_querys_own_language_and_an_unreadable_one_does_n
 fn accept_language_lists_each_language_once() {
   assert_eq!(accept_language(Language::named("en-GB").as_ref()), "en-GB,en;q=0.9,en-US;q=0.8");
   assert_eq!(accept_language(Language::named("en-US").as_ref()), "en-US,en;q=0.9");
+}
+
+#[test]
+fn an_engines_language_names_its_every_region_and_a_region_only_itself() {
+  let declared = |written: &str| Declaration::try_from(written.to_owned());
+  let names = |written: &str, tag: &str| declared(written).unwrap().names(&Language::named(tag).unwrap());
+
+  assert!(names("ko", "ko-KR"));
+  assert!(names("zh-TW", "zh-Hant"));
+  assert!(!names("zh-TW", "zh-CN"));
+  assert!(!names("*", "ko-KR"));
+  assert!(declared("*").unwrap().every());
+
+  for refused in ["", "und", "ko_KR", "zh-Hant", "korean"] {
+    assert!(declared(refused).is_err(), "{refused:?}");
+  }
 }
 
 // The model's licence has it passed on unchanged; its notice names the same checksum.

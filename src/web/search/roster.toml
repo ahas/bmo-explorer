@@ -1,72 +1,73 @@
 # Every search engine the web layer asks, as one roster (docs/web-access.md, 「Rosters」), in the order a
-# category's engines are asked. Each engine's module reads its own entry by its name; what it does is the
-# module's. An entry names the engine as its health, recipe and cookies are kept, its category, whether it is
-# asked first for a Korean query and last for any other, and whether it indexes the English-language web.
-
-[[engine]]
-name = "naver"
-category = "general"
-korean_native = true
-
-[[engine]]
-name = "daum"
-category = "general"
-korean_native = true
+# category's engines of one standing are asked. Each engine's module reads its own entry by its name; what it
+# does is the module's. An entry names the engine as its health, recipe and cookies are kept, its category, and
+# the languages it answers: a language (`ko`), a language and a region (`zh-TW`), or `*` for every language. The
+# operator's `search-engines.toml` lays over the languages (docs/api.md, 「Settings and data」).
 
 [[engine]]
 name = "duckduckgo"
 category = "general"
-korean_native = false
+languages = ["*"]
 
 [[engine]]
 name = "zapmeta"
 category = "general"
-korean_native = false
+languages = ["*"]
 
 [[engine]]
 name = "yandex"
 category = "general"
-korean_native = false
+languages = ["*"]
 
 [[engine]]
-name = "naver news"
-category = "news"
-korean_native = true
+name = "naver"
+category = "general"
+languages = ["ko", "*"]
 
 [[engine]]
-name = "daum news"
-category = "news"
-korean_native = true
+name = "daum"
+category = "general"
+languages = ["ko"]
 
 [[engine]]
 name = "bing news"
 category = "news"
-korean_native = false
+languages = ["*"]
+
+[[engine]]
+name = "naver news"
+category = "news"
+languages = ["ko"]
+
+[[engine]]
+name = "daum news"
+category = "news"
+languages = ["ko"]
 
 [[engine]]
 name = "openverse"
 category = "images"
-korean_native = false
+languages = ["*"]
 
 [[engine]]
 name = "wikicommons.images"
 category = "images"
-korean_native = false
+languages = ["*"]
 
 [[engine]]
 name = "unsplash"
 category = "images"
-korean_native = false
+languages = ["*"]
 
 [[engine]]
 name = "github"
 category = "it"
-korean_native = false
+languages = ["*"]
 
 [[engine]]
 name = "stackoverflow"
 category = "it"
-korean_native = false
+languages = ["*"]
 
 # How long an engine rests after a refusal its one retry did not clear, in milliseconds: a failure that
 # is no refusal, a refusal of the network or one still standing in the real browser, and any other.

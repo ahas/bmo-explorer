@@ -22,6 +22,7 @@ use crate::web::pacing::{Pacing, StorePacing};
 use crate::web::picture::{fetch_raster, raster};
 use crate::web::search::engine::declared;
 use crate::web::search::roster::ROSTER;
+use crate::web::search::settings::EngineSettings;
 use crate::web::search::{
   DEFAULT_SEARCH_COUNT, ENGINES, MAX_SEARCH_COUNT, Search, SearchRoads, image_engines_named,
   render_through, search_images, search_web,
@@ -233,8 +234,8 @@ pub struct SearchEnginesOutput {
 pub struct EngineStanding {
   pub name: String,
   pub category: String,
-  /// Asked first for a Korean query and last for any other.
-  pub korean_native: bool,
+  /// The languages it answers, `*` for every one: the roster's, or the operator's over them.
+  pub languages: Vec<String>,
   /// healthy, degraded, suspended, or unknown where it has not been read.
   pub state: String,
   /// The cause and evidence that decided the state.
@@ -296,6 +297,7 @@ pub(crate) async fn picture_search(
       category: None,
       engine_interval_ms: None,
       engines: &engines,
+      named: &names_given(&asked.engines),
     },
     roads,
   )
@@ -322,6 +324,7 @@ impl Explorer {
       transport: network(),
       check: Check::default(),
       roads: Roads::under(data_root, std::env::var_os(PLACE_VARIABLE)),
+      engine_settings: EngineSettings::under(data_root),
       host_interval_ms: DIRECT_HOST_INTERVAL_MS,
       browsers: None,
       vision: crate::web::vision::Gateway::open(data_root)
@@ -354,12 +357,14 @@ impl Explorer {
         category: None,
         engine_interval_ms: None,
         engines: &engines,
+        named: &names_given(&asked.engines),
       },
       &SearchRoads {
         store: &**self.session.store(),
         check: self.session.check(),
         transport: &**self.session.transport(),
         render: Some(render_through(self.session.clone())),
+        settings: self.session.engine_settings(),
       },
     )
     .await?;
@@ -380,6 +385,7 @@ impl Explorer {
         check: self.session.check(),
         transport: &**self.session.transport(),
         render: Some(render_through(self.session.clone())),
+        settings: self.session.engine_settings(),
       },
     )
     .await
@@ -482,7 +488,7 @@ impl Explorer {
 
   /// The engines a search may ask, with their standing.
   pub async fn search_engines(&self) -> Result<SearchEnginesOutput, ClientError> {
-    engine_standing(&**self.session.store()).await
+    engine_standing(&**self.session.store(), self.session.engine_settings()).await
   }
 
   /// The reading's browser and profile ended.
@@ -587,7 +593,11 @@ pub fn is_markup(read: &DirectBytes) -> bool {
 }
 
 /// Each engine of the roster with its standing as the store last saw it, and the rests of the refusals.
-pub async fn engine_standing(store: &dyn Pacing) -> Result<SearchEnginesOutput, ClientError> {
+pub async fn engine_standing(
+  store: &dyn Pacing,
+  settings: &EngineSettings,
+) -> Result<SearchEnginesOutput, ClientError> {
+  let settled = settings.read()?;
   let mut engines = Vec::new();
 
   for engine in &ROSTER.engine {
@@ -598,7 +608,7 @@ pub async fn engine_standing(store: &dyn Pacing) -> Result<SearchEnginesOutput, 
     let standing = EngineStanding {
       name: engine.name.clone(),
       category: engine.category.clone(),
-      korean_native: engine.korean_native,
+      languages: settled.languages(&engine.name).iter().map(ToString::to_string).collect(),
       state: "unknown".to_owned(),
       reason: None,
       observed_at: None,
@@ -631,6 +641,11 @@ pub async fn engine_standing(store: &dyn Pacing) -> Result<SearchEnginesOutput, 
     .collect();
 
   Ok(SearchEnginesOutput { engines, cooldowns })
+}
+
+// The asked names as they were given: the ones that are engines' own are asked whatever their languages.
+fn names_given(asked: &[String]) -> Vec<&str> {
+  asked.iter().map(|name| name.trim()).collect()
 }
 
 /// The roster names the asked engines stand for, in the roster's order: an engine by its own name, a category

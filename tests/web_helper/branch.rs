@@ -6,6 +6,7 @@ use std::time::Duration;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use bmo_explorer::web::browser::road::Roads;
+use bmo_explorer::web::search::settings::EngineSettings;
 use bmo_explorer::web::session::{SessionParts, WebSession};
 use bmo_explorer::web_helper::branch::{Branches, IDENTITY_FILE, open};
 use bmo_explorer::web_helper::run::{Research, WebRun};
@@ -143,6 +144,7 @@ fn reading(research: Research) -> WebRun {
       transport: bmo_explorer::web::client::network(),
       check: bmo_explorer::web::address::Check::default(),
       roads: Roads::default(),
+      engine_settings: EngineSettings::default(),
       host_interval_ms: 0,
       browsers: None,
       vision: None,

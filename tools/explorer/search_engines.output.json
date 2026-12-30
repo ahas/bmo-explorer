@@ -29,8 +29,12 @@
             "null"
           ]
         },
-        "korean_native": {
-          "type": "boolean"
+        "languages": {
+          "description": "The languages it answers, `*` for every one.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "name": {
           "type": "string"
@@ -73,7 +77,7 @@
       "required": [
         "name",
         "category",
-        "korean_native",
+        "languages",
         "state"
       ],
       "type": "object"

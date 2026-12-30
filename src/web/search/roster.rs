@@ -5,12 +5,14 @@ use std::sync::LazyLock;
 
 use serde::Deserialize;
 
+use crate::web::search::language::Declaration;
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Engine {
   pub name: String,
   pub category: String,
-  pub korean_native: bool,
+  pub languages: Vec<Declaration>,
 }
 
 #[derive(Debug, Deserialize)]

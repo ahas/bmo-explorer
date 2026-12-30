@@ -14,6 +14,7 @@ use bmo_explorer::web::pacing::{Pacing, Recipe, Route as RecipeRoute};
 use bmo_explorer::web::search::engine::*;
 use bmo_explorer::web::search::engines::*;
 use bmo_explorer::web::search::language::Language;
+use bmo_explorer::web::search::settings::EngineSettings;
 use bmo_explorer::web::search::*;
 
 fn engines_fixture(name: &str) -> String {
@@ -56,12 +57,14 @@ async fn ask(
       category: Some(category),
       engine_interval_ms: None,
       engines: &[],
+      named: &[],
     },
     &SearchRoads {
       store,
       check: &check,
       transport: web,
       render,
+      settings: &EngineSettings::default(),
     },
   )
   .await
@@ -419,12 +422,14 @@ async fn the_roster_of_each_category_is_asked_and_an_unknown_one_refused() {
       category: Some("maps"),
       engine_interval_ms: None,
       engines: &[],
+      named: &[],
     },
     &SearchRoads {
       store: &store,
       check: &check,
       transport: &web,
       render: None,
+      settings: &EngineSettings::default(),
     },
   )
   .await
@@ -564,14 +569,112 @@ async fn every_engine_of_a_search_is_told_the_querys_language_and_region() {
   }
 }
 
-// Carried from packages/web/web.test.ts: asks the Korean-native engines first only for a Korean query
-#[test]
-fn the_korean_native_engines_are_asked_first_only_for_a_korean_query() {
-  let native = |name: &str| name == "naver";
+// One news search in a named language, on a store of its own.
+async fn news_in(
+  language: &str,
+  web: &Web,
+  engines: &[&str],
+  named: &[&str],
+  settings: &EngineSettings,
+) -> Result<SearchResults, bmo_explorer::web::error::WebError> {
+  let check = check(StandingClock::at(10_000));
 
-  assert_eq!(asking_order(&["naver", "duckduckgo"], native, Some("ko-KR")), ["naver", "duckduckgo"]);
-  assert_eq!(asking_order(&["naver", "duckduckgo"], native, Some("en")), ["duckduckgo", "naver"]);
-  assert_eq!(asking_order(&["duckduckgo", "naver"], native, Some("ko")), ["naver", "duckduckgo"]);
+  search_web(
+    &Search {
+      query: "bun sqlite",
+      count: None,
+      language: Some(language),
+      category: Some("news"),
+      engine_interval_ms: None,
+      engines,
+      named,
+    },
+    &SearchRoads {
+      store: &MemoryPacing::default(),
+      check: &check,
+      transport: web,
+      render: None,
+      settings,
+    },
+  )
+  .await
+}
+
+// The hosts a web was asked at since last looked, in the order asked.
+fn hosts(web: &Web) -> Vec<String> {
+  let hosts = web.asked().into_iter().map(|one| one.host).collect();
+
+  web.forget();
+  hosts
+}
+
+fn every_news_web(bing: String) -> Web {
+  let naver = engines_fixture("naver-news.html");
+
+  news_web(move |_| html(&naver), bing)
+}
+
+const NO_NEWS: &str = "<rss><channel></channel></rss>";
+
+#[tokio::test]
+async fn an_engine_outside_the_querys_language_is_asked_only_when_the_others_find_nothing() {
+  let none = EngineSettings::default();
+  let web = every_news_web(engines_fixture("bing-news.xml"));
+  let found = news_in("en", &web, &[], &[], &none).await.unwrap();
+
+  assert_eq!(hosts(&web), ["www.bing.com"]);
+  assert!(found.unresponsive.is_empty(), "{:?}", found.unresponsive);
+  assert_eq!(found.health.iter().map(|one| one.engine.as_str()).collect::<Vec<_>>(), ["bing news"]);
+
+  let web = every_news_web(NO_NEWS.into());
+  let found = news_in("en", &web, &[], &[], &none).await.unwrap();
+
+  assert_eq!(hosts(&web), ["www.bing.com", "search.naver.com", "search.daum.net"]);
+  assert_eq!(found.health.len(), 3);
+
+  // The engines naming the language are asked first.
+  news_in("ko-KR", &web, &[], &[], &none).await.unwrap();
+  assert_eq!(hosts(&web), ["search.naver.com", "search.daum.net", "www.bing.com"]);
+}
+
+#[tokio::test]
+async fn an_engine_named_by_the_caller_is_asked_whatever_its_languages() {
+  let none = EngineSettings::default();
+  let web = every_news_web(engines_fixture("bing-news.xml"));
+  let engines = ["bing news", "naver news", "daum news"];
+
+  news_in("en", &web, &engines, &["news", "naver news"], &none).await.unwrap();
+  assert_eq!(hosts(&web), ["www.bing.com", "search.naver.com"]);
+
+  // A search whose every engine is outside the language still asks them.
+  news_in("en", &web, &["daum news"], &[], &none).await.unwrap();
+  assert_eq!(hosts(&web), ["search.daum.net"]);
+}
+
+#[tokio::test]
+async fn the_operators_file_holds_from_the_next_search_and_a_file_that_does_not_read_is_refused() {
+  let folder = tempfile::tempdir().unwrap();
+  let place = folder.path().join("search-engines.toml");
+  let settings = EngineSettings::at(&place);
+  let web = every_news_web(engines_fixture("bing-news.xml"));
+
+  news_in("en", &web, &[], &[], &settings).await.unwrap();
+  assert_eq!(hosts(&web), ["www.bing.com"]);
+
+  let written = "[engine.\"naver news\"]\nlanguages = [\"en\"]\n[engine.gone]\nlanguages = [\"*\"]\n";
+
+  std::fs::write(&place, written).unwrap();
+  news_in("en-GB", &web, &[], &[], &settings).await.unwrap();
+  assert_eq!(hosts(&web), ["search.naver.com", "www.bing.com"]);
+
+  for unread in ["[engine.gone]\nlanguages = [\"ko_KR\"]", "[engine.gone]\nlanguage = []", "engine ="] {
+    std::fs::write(&place, unread).unwrap();
+
+    let refused = news_in("en", &web, &[], &[], &settings).await.unwrap_err();
+
+    assert!(refused.message.contains(&place.display().to_string()), "{}", refused.message);
+    assert!(hosts(&web).is_empty(), "{unread}");
+  }
 }
 
 // Carried from packages/web/web.test.ts: alternates answering engines so one engine's page cannot fill the count
@@ -793,12 +896,14 @@ async fn an_image_search_mixes_one_picture_from_each_engine_in_turn() {
       category: None,
       engine_interval_ms: None,
       engines: &[],
+      named: &[],
     },
     &SearchRoads {
       store: &store,
       check: &check,
       transport: &web,
       render: None,
+      settings: &EngineSettings::default(),
     },
   )
   .await
@@ -1232,12 +1337,14 @@ async fn an_engine_put_to_rest_while_its_turn_is_waited_for_is_not_asked() {
     category: None,
     engine_interval_ms: None,
     engines: &[],
+    named: &[],
   };
   let roads = SearchRoads {
     store: &store,
     check: &check,
     transport: &web,
     render: None,
+    settings: &EngineSettings::default(),
   };
   let rest = async {
     tokio::time::sleep(Duration::from_millis(500)).await;
@@ -1281,12 +1388,14 @@ async fn twenty_searches_at_once_are_all_answered_within_a_minute_at_each_engine
     category: None,
     engine_interval_ms: None,
     engines: &[],
+    named: &[],
   };
   let roads = SearchRoads {
     store: &store,
     check: &check,
     transport: &web,
     render: Some(standing_line(joined.clone())),
+    settings: &EngineSettings::default(),
   };
   let begun = tokio::time::Instant::now();
   let timed = (0..20).map(|_| async {
