@@ -343,6 +343,7 @@ not read.
 |---|---|---|
 | `mcp` | `mcp [--data-root <folder>]` | Serves the MCP server on standard input and output until the harness closes it |
 | `openapi` | `openapi` | Prints the OpenAPI document, as `docs/openapi.json` holds it |
+| `relations` | `relations` | Declares the rights `relations.toml` of the working directory asks, under explorer's key; a machine naming no account service declares nothing |
 
 ## What this repository calls
 

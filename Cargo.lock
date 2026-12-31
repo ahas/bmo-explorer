@@ -304,6 +304,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "bmo-app-attach"
+version = "0.0.0"
+dependencies = [
+ "bmo-app-manifest",
+ "bmo-app-transport",
+ "bmo-chain",
+ "reqwest",
+ "serde",
+ "tokio",
+ "toml 0.9.12+spec-1.1.0",
+]
+
+[[package]]
 name = "bmo-app-call"
 version = "0.0.0"
 dependencies = [
@@ -311,6 +324,26 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "bmo-app-declare"
+version = "0.0.0"
+dependencies = [
+ "bmo-app-attach",
+ "bmo-app-manifest",
+ "bmo-chain",
+ "clap",
+ "tokio",
+]
+
+[[package]]
+name = "bmo-app-manifest"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "toml 0.9.12+spec-1.1.0",
 ]
 
 [[package]]
@@ -355,12 +388,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "bmo-chain"
+version = "0.0.0"
+dependencies = [
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "toml 0.8.23",
+]
+
+[[package]]
 name = "bmo-explorer"
 version = "0.0.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
  "bmo-app-call",
+ "bmo-app-declare",
  "bmo-app-openapi",
  "bmo-app-picture",
  "bmo-app-testing",

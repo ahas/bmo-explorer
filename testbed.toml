@@ -16,7 +16,7 @@ quick = ["korean", "layout", "dependencies", "cargo-profile", "shared-versions",
 korean_ledger = "korean-ledger.json"
 # The base libraries this repository may build on. Every other unit is reached through the routes and commands
 # docs/api.md states.
-base_libraries = ["bmo-app-call", "bmo-app-openapi", "bmo-app-picture", "bmo-app-testing", "bmo-chat", "bmo-chat-client", "bmo-ui", "bmo-text"]
+base_libraries = ["bmo-app-call", "bmo-app-declare", "bmo-app-openapi", "bmo-app-picture", "bmo-app-testing", "bmo-chat", "bmo-chat-client", "bmo-ui", "bmo-text"]
 
 # The repository whose root holds the shared versions the manifests and the lock hold to.
 [check.shared_versions]
@@ -73,14 +73,14 @@ fi
 '''
 
 # The rights this repository asks of others (`relations.toml`), declared under its key, having no server that
-# would declare them as it starts (bmo-app-sdk's docs/attach.md, 「Rights a service asks」). The command is the
-# one the SDK's deployment lays down; a machine that names no account service declares nothing.
+# would declare them as it starts (bmo-app-sdk's docs/attach.md, 「Rights a service asks」), by the release's own
+# command; a machine that names no account service declares nothing.
 [[deploy.step]]
 id = "declare-relations"
 phase = "before-flip"
 command = '''
 set -eu
-"$HOME/.local/share/bmo-app/deploy/bin/bmo-app-declare" relations explorer
+bin/bmo-explorer relations
 '''
 
 # The unit command, linked into the folder holding `bmo`, the first folder `bmo` looks for unit commands in.

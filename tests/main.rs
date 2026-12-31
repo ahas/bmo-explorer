@@ -8,5 +8,6 @@ mod openapi;
 mod store;
 mod tool;
 mod tools;
+mod unit_command;
 mod web;
 mod web_helper;

@@ -1,12 +1,13 @@
 //! `bmo-explorer`, the unit command (docs/api.md, 「The unit command」): `mcp` serves the MCP server on standard
-//! input and output, and `openapi` prints the contract document. It prints what it did on standard output and
+//! input and output, `openapi` prints the contract document and `relations` declares the rights the unit asks. It prints what it did on standard output and
 //! why it refused on standard error, and ends 0 where it did what was asked, 1 where it refused, and 2 where its
 //! words do not read.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 
+use bmo_app_declare::answer_relations;
 use bmo_explorer::client::Explorer;
 use bmo_explorer::mcp::ExplorerServer;
 use bmo_explorer::openapi::openapi_json;
@@ -16,7 +17,7 @@ use clap::{Parser, Subcommand};
 #[command(
   name = "bmo-explorer",
   version = bmo_explorer::VERSION,
-  about = "Web reading: the MCP server and the contract document"
+  about = "Web reading: the MCP server, the contract document and the rights the unit asks"
 )]
 struct Cli {
   #[command(subcommand)]
@@ -33,6 +34,8 @@ enum Verb {
   },
   /// Print the OpenAPI document, as docs/openapi.json holds it.
   Openapi,
+  /// Declare the rights of `relations.toml`, in the working directory, under explorer's key.
+  Relations,
 }
 
 fn main() -> ExitCode {
@@ -50,6 +53,7 @@ fn main() -> ExitCode {
       print!("{}", openapi_json());
       Ok(())
     }
+    Verb::Relations => return answer_relations("explorer", Path::new("relations.toml")),
   };
 
   match done {
