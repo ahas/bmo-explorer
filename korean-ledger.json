@@ -1,9 +1,0 @@
-{
-  "src/web/search/engine.rs": 3,
-  "src/web/search/engines/naver.rs": 4,
-  "tests/web/classify.rs": 7,
-  "tests/web/client.rs": 4,
-  "tests/web/language.rs": 6,
-  "tests/web/search.rs": 29,
-  "tests/web/session.rs": 5
-}
