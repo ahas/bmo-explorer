@@ -8,6 +8,8 @@ name = "bmo-explorer"
 languages = ["cargo", "bun"]
 files = ["tests/site-placed/**/*.test.ts"]
 setup = ["cd tests/site-placed && bun install --frozen-lockfile"]
+# The program the reading of a PDF page calls, of poppler-utils.
+programs = ["pdftotext"]
 
 [check]
 # The sweeps that read the tree before anything runs: Korean in the code, the README's folder table and the
